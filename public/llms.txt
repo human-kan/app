@@ -1,0 +1,22 @@
+# SAI: Smthin' Assistive Intelligence
+
+> Every Missed Call, Booked Live. SAI answers every missed call live, qualifies the caller, and books your calendar — $499/month.
+
+## Core Pages
+- [Home & Revenue Calculator](https://smthin.app/): Interactive missed-call revenue loss calculator and 7-day free trial overview.
+- [Why SAI & Our Guarantee](https://smthin.app/why-choose-us): 7-day free trial with $0 upfront and the 3-meeting billing guarantee.
+- [Frequently Asked Questions](https://smthin.app/faq): Answers on the 7-day free trial, live voice recovery vs. SMS auto-responders, calendar sync, and setup.
+- [Book a Free Meeting](https://smthin.app/book): Schedule an onboarding or demo call directly on Calendly.
+- [Contact](https://smthin.app/contact): Direct email and phone channels for general and fast enquiries.
+
+## Key Facts
+- **Product**: 24/7 live voice missed-call recovery & appointment booking agent.
+- **Pricing**: $499/month flat, $0 setup fee, no long-term contracts.
+- **Guarantee**: Free for 7 days; billing only starts after at least 3 qualified meetings are booked.
+- **Full Knowledge Base**: https://smthin.app/llms-full.txt
+
+## Contact
+- Email: hi@smthin.com
+- General enquiry: +1 (754) 346 2706
+- Fast enquiry: +1 (917) 695 6191
+- Website: https://smthin.app
