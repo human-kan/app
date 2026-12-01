@@ -1129,4 +1129,30 @@ body {
   .sai-footer-right {
     align-items: flex-start !important;
   }
+
+  .sai-chat-launcher {
+    bottom: 16px !important;
+    right: 16px !important;
+    gap: 8px !important;
+  }
+
+  .sai-chat-launcher button {
+    width: 52px !important;
+    height: 52px !important;
+  }
+
+  .sai-chat-window {
+    bottom: 14px !important;
+    right: 14px !important;
+    width: calc(100vw - 28px) !important;
+    max-width: 350px !important;
+    height: min(460px, 72dvh) !important;
+    max-height: 72dvh !important;
+    border-radius: 20px !important;
+  }
+
+  .sai-chat-window--minimized {
+    width: 200px !important;
+    height: 52px !important;
+  }
 }

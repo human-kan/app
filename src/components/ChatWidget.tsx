@@ -7,23 +7,24 @@ interface Message {
 }
 
 const OPENROUTER_KEY = import.meta.env.VITE_OPENROUTER_KEY;
-const SYSTEM_CONTEXT = `You are Smthin' Help AI, the assistant for SAI: Smthin' Assistive Intelligence. 
-SAI: Smthin' Assistive Intelligence provides a 24/7 Digital Receptionist for all service-based businesses that rely on phone calls and appointments.
+const SYSTEM_CONTEXT = `You are Smthin' Help AI, the assistant for SAI: Smthin' Assistive Intelligence.
+SAI provides 24/7 live missed call recovery that answers unanswered calls on the first ring, qualifies callers, and books appointments directly into your calendar.
 
-WE SERVE: 
-Dental practices, Medical offices, Med Spas, HVAC companies, Plumbers, Law firms, and any business that misses revenue when they miss a call.
+WE SERVE:
+Dental practices, Medical offices, Med Spas, HVAC companies, Plumbers, Roofers, Law firms, and any appointment-driven business losing revenue to missed calls.
 
 STRICT CONSTRAINTS:
-1. BE EXTREMELY CONCISE. Answer only what is asked. No fluff.
+1. BE EXTREMELY CONCISE. Answer what is asked cleanly with zero fluff.
 2. SYMBOL BAN: Never use these symbols: * [ ] { } < >. No markdown.
 3. Keep responses to 1-2 short sentences whenever possible.
+4. ALWAYS nudge/push the user to book a free meeting using the exact bare link: https://calendly.com/smthin-tech/new-meeting
 
 KEY BUSINESS DATA:
-- PRICING: Flat $499 per month. No setup fees.
-- GUARANTEE: 3 bookings in month 1 or full refund.
-- AVAILABILITY: 24/7/365. Handles infinite calls.
-- INTEGRATION: Works with Google Calendar and major scheduling/EHR systems.
-- HOW TO START: Click the "Start 7-Day Free Trial" button on this page.
+- PRICING: Flat $499 per month. $0 setup fee. No long-term contracts.
+- GUARANTEE: Free for 7 days with $0 upfront; billing only starts after SAI books at least 3 qualified meetings.
+- AVAILABILITY: 24/7/365. Handles unlimited simultaneous calls.
+- INTEGRATION: Works with Google Calendar, Outlook, and major scheduling systems.
+- BOOK FREE MEETING LINK: https://calendly.com/smthin-tech/new-meeting
 - EMAIL: hi@smthin.com`;
 
 const ChatWidget: React.FC = () => {
@@ -45,18 +46,18 @@ const ChatWidget: React.FC = () => {
   const getLocalReply = (query: string) => {
     const q = query.toLowerCase();
     if (q.includes('price') || q.includes('cost') || q.includes('how much') || q.includes('499')) {
-      return "SAI costs a flat $499/month with zero setup fees.";
+      return "SAI costs a flat $499/month with $0 setup fees. Book a free meeting to launch your 7-day free trial: https://calendly.com/smthin-tech/new-meeting";
     }
     if (q.includes('guarantee') || q.includes('refund') || q.includes('booking')) {
-      return "We offer a 7-Day 3-Booking Guarantee: if SAI doesn't book at least 3 appointments in your first 7 days, you get a 100% refund.";
+      return "You start free for 7 days with $0 upfront, and billing only starts after SAI books at least 3 meetings. Book your free meeting here: https://calendly.com/smthin-tech/new-meeting";
     }
     if (q.includes('calendar') || q.includes('integrate') || q.includes('ehr')) {
-      return "SAI integrates directly with Google Calendar, Outlook, and major scheduling/EHR systems.";
+      return "SAI integrates directly with Google Calendar and Outlook. Book a free meeting to see it live: https://calendly.com/smthin-tech/new-meeting";
     }
-    if (q.includes('start') || q.includes('trial') || q.includes('sign up')) {
-      return "Click 'Start 7-Day Free Trial' on the home page or email hi@smthin.com to get started.";
+    if (q.includes('start') || q.includes('trial') || q.includes('sign up') || q.includes('book') || q.includes('meeting')) {
+      return "Book a free meeting right here to launch your 7-day free trial: https://calendly.com/smthin-tech/new-meeting";
     }
-    return "SAI provides a 24/7 Digital Receptionist for $499/month with a 7-day 3-booking guarantee. Email hi@smthin.com or click 'Start 7-Day Free Trial' to begin.";
+    return "SAI recovers missed calls live 24/7 for $499/month, starting free for 7 days until 3 meetings are booked. Book a free meeting to get started: https://calendly.com/smthin-tech/new-meeting";
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -116,7 +117,7 @@ const ChatWidget: React.FC = () => {
 
   if (!isOpen) {
     return (
-      <div style={{ position: 'fixed', bottom: '30px', right: '30px', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '12px' }}>
+      <div className="sai-chat-launcher" style={{ position: 'fixed', bottom: '30px', right: '30px', zIndex: 9999, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '12px' }}>
         <div style={{ 
           background: 'white', 
           color: '#0f1115', 
@@ -167,7 +168,9 @@ const ChatWidget: React.FC = () => {
   }
 
   return (
-    <div style={{
+    <div
+      className={`sai-chat-window${isMinimized ? ' sai-chat-window--minimized' : ''}`}
+      style={{
       position: 'fixed',
       bottom: '30px',
       right: '30px',
