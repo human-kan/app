@@ -1,19 +1,20 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import './index.css';
-import LoginPage from './components/LoginPage';
-import SuperAdminDashboard from './components/SuperAdminDashboard';
-import ClientDashboard from './components/ClientDashboard';
 import LandingPage from './components/LandingPage';
-import WhyChooseUsPage from './components/WhyChooseUsPage';
-import FAQPage from './components/FAQPage';
-import BookMeetingPage from './components/BookMeetingPage';
-import ContactPage from './components/ContactPage';
 import BackgroundVideo from './components/BackgroundVideo';
 import { useVapiData } from './hooks/useVapiData';
 import { Activity } from 'lucide-react';
 import { AppUser } from './users';
 import { db } from './db';
-import ChatWidget from './components/ChatWidget';
+
+const LoginPage = lazy(() => import('./components/LoginPage'));
+const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard'));
+const ClientDashboard = lazy(() => import('./components/ClientDashboard'));
+const WhyChooseUsPage = lazy(() => import('./components/WhyChooseUsPage'));
+const FAQPage = lazy(() => import('./components/FAQPage'));
+const BookMeetingPage = lazy(() => import('./components/BookMeetingPage'));
+const ContactPage = lazy(() => import('./components/ContactPage'));
+const ChatWidget = lazy(() => import('./components/ChatWidget'));
 
 function App() {
   const [allUsers, setAllUsers] = useState<AppUser[]>([]);
@@ -281,44 +282,48 @@ function App() {
       <>
         <BackgroundVideo />
         <div className="app-scroll-container">
-          {viewMode === 'landing' && (
-            <LandingPage 
-              onLoginClick={() => navigateView('login')} 
-              onWhyChooseUsClick={() => navigateView('why-choose-us')}
-              onFAQClick={() => navigateView('faq')}
-              onBookClick={() => navigateView('book')}
-              onContactClick={() => navigateView('contact')}
-              onGetAccessClick={() => alert("SAI: Smthin' Assistive Intelligence is currently in private beta for selected agencies. Please contact hi@smthin.com to request access.")} 
-            />
-          )}
+          <Suspense fallback={null}>
+            {viewMode === 'landing' && (
+              <LandingPage 
+                onLoginClick={() => navigateView('login')} 
+                onWhyChooseUsClick={() => navigateView('why-choose-us')}
+                onFAQClick={() => navigateView('faq')}
+                onBookClick={() => navigateView('book')}
+                onContactClick={() => navigateView('contact')}
+                onGetAccessClick={() => alert("SAI: Smthin' Assistive Intelligence is currently in private beta for selected agencies. Please contact hi@smthin.com to request access.")} 
+              />
+            )}
 
-          {viewMode === 'why-choose-us' && (
-            <WhyChooseUsPage 
-              onBack={() => navigateView('landing')}
-              onGetAccessClick={() => alert('Access request system coming soon!')}
-            />
-          )}
+            {viewMode === 'why-choose-us' && (
+              <WhyChooseUsPage 
+                onBack={() => navigateView('landing')}
+                onGetAccessClick={() => alert('Access request system coming soon!')}
+              />
+            )}
 
-          {viewMode === 'faq' && (
-            <FAQPage 
-              onBack={() => navigateView('landing')}
-              onGetAccessClick={() => alert('Access request system coming soon!')}
-            />
-          )}
+            {viewMode === 'faq' && (
+              <FAQPage 
+                onBack={() => navigateView('landing')}
+                onGetAccessClick={() => alert('Access request system coming soon!')}
+              />
+            )}
 
-          {viewMode === 'book' && (
-            <BookMeetingPage onBack={() => navigateView('landing')} />
-          )}
+            {viewMode === 'book' && (
+              <BookMeetingPage onBack={() => navigateView('landing')} />
+            )}
 
-          {viewMode === 'contact' && (
-            <ContactPage onBack={() => navigateView('landing')} onBookClick={() => navigateView('book')} />
-          )}
+            {viewMode === 'contact' && (
+              <ContactPage onBack={() => navigateView('landing')} onBookClick={() => navigateView('book')} />
+            )}
 
-          {viewMode === 'login' && (
-            <LoginPage onLogin={handleLogin} onBack={() => navigateView('landing')} users={allUsers} />
-          )}
+            {viewMode === 'login' && (
+              <LoginPage onLogin={handleLogin} onBack={() => navigateView('landing')} users={allUsers} />
+            )}
+          </Suspense>
         </div>
-        <ChatWidget />
+        <Suspense fallback={null}>
+          <ChatWidget />
+        </Suspense>
         <div className="site-frame-overlay" aria-hidden="true" />
       </>
     );
@@ -330,24 +335,28 @@ function App() {
       <>
         <BackgroundVideo />
         <div className="app-scroll-container">
-          <SuperAdminDashboard 
-            users={allUsers} 
-            announcement={globalAnnouncement}
-            onSetAnnouncement={handleSetAnnouncement}
-            onAddUser={addUser} 
-            onUpdateUser={updateUser}
-            onMarkPaid={markPaymentCollected}
-            onUpdateNotes={updateUserNotes}
-            onStatusChange={updateUserStatus}
-            onLogContact={logContactEvent}
-            onDeleteUser={deleteUser}
-            onTogglePermission={toggleUserPermission}
-            onLogout={handleLogout}
-            isDarkMode={isDarkMode}
-            onToggleTheme={() => setIsDarkMode((d) => !d)}
-          />
+          <Suspense fallback={null}>
+            <SuperAdminDashboard 
+              users={allUsers} 
+              announcement={globalAnnouncement}
+              onSetAnnouncement={handleSetAnnouncement}
+              onAddUser={addUser} 
+              onUpdateUser={updateUser}
+              onMarkPaid={markPaymentCollected}
+              onUpdateNotes={updateUserNotes}
+              onStatusChange={updateUserStatus}
+              onLogContact={logContactEvent}
+              onDeleteUser={deleteUser}
+              onTogglePermission={toggleUserPermission}
+              onLogout={handleLogout}
+              isDarkMode={isDarkMode}
+              onToggleTheme={() => setIsDarkMode((d) => !d)}
+            />
+          </Suspense>
         </div>
-        <ChatWidget />
+        <Suspense fallback={null}>
+          <ChatWidget />
+        </Suspense>
         <div className="site-frame-overlay" aria-hidden="true" />
       </>
     );
@@ -358,19 +367,23 @@ function App() {
     <>
       <BackgroundVideo />
       <div className="app-scroll-container">
-        <ClientDashboard
-          currentUser={currentUser}
-          vapiMetrics={vapiMetrics}
-          globalAnnouncement={globalAnnouncement}
-          isDarkMode={isDarkMode}
-          onToggleTheme={() => setIsDarkMode((d) => !d)}
-          latency={latency}
-          avgClientValue={avgClientValue}
-          setAvgClientValue={setAvgClientValue}
-          onLogout={handleLogout}
-        />
+        <Suspense fallback={null}>
+          <ClientDashboard
+            currentUser={currentUser}
+            vapiMetrics={vapiMetrics}
+            globalAnnouncement={globalAnnouncement}
+            isDarkMode={isDarkMode}
+            onToggleTheme={() => setIsDarkMode((d) => !d)}
+            latency={latency}
+            avgClientValue={avgClientValue}
+            setAvgClientValue={setAvgClientValue}
+            onLogout={handleLogout}
+          />
+        </Suspense>
       </div>
-      <ChatWidget />
+      <Suspense fallback={null}>
+        <ChatWidget />
+      </Suspense>
       <div className="site-frame-overlay" aria-hidden="true" />
     </>
   );

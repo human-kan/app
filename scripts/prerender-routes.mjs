@@ -150,7 +150,7 @@ for (const r of routes) {
   );
   html = html.replace(
     '<div id="root"></div>',
-    `<div id="root">${r.bodyHtml.trim()}</div>`
+    `<div id="root"><div data-prerender="true" style="position:fixed;inset:0;opacity:0;pointer-events:none;overflow:hidden">${r.bodyHtml.trim()}</div></div>`
   );
 
   const outPath = path.join(distDir, r.file);
