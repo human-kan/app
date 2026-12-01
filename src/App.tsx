@@ -1,19 +1,19 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
 import './index.css';
 import LandingPage from './components/LandingPage';
+import WhyChooseUsPage from './components/WhyChooseUsPage';
+import FAQPage from './components/FAQPage';
+import BookMeetingPage from './components/BookMeetingPage';
+import ContactPage from './components/ContactPage';
+import LoginPage from './components/LoginPage';
 import BackgroundVideo from './components/BackgroundVideo';
 import { useVapiData } from './hooks/useVapiData';
 import { Activity } from 'lucide-react';
 import { AppUser } from './users';
 import { db } from './db';
 
-const LoginPage = lazy(() => import('./components/LoginPage'));
 const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard'));
 const ClientDashboard = lazy(() => import('./components/ClientDashboard'));
-const WhyChooseUsPage = lazy(() => import('./components/WhyChooseUsPage'));
-const FAQPage = lazy(() => import('./components/FAQPage'));
-const BookMeetingPage = lazy(() => import('./components/BookMeetingPage'));
-const ContactPage = lazy(() => import('./components/ContactPage'));
 const ChatWidget = lazy(() => import('./components/ChatWidget'));
 
 function App() {
