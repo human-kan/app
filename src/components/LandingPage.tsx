@@ -129,7 +129,8 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, onWhyChooseUsCl
         {/* --- HERO --- */}
         <section className="sai-hero-section" style={{ padding: '9.25rem 2rem 3.5rem', textAlign: 'left', maxWidth: '880px', margin: '0 auto' }}>
           <h1 className="sai-hero-title" style={{ fontSize: 'clamp(1.25rem, 5.05vw, 4.55rem)', fontWeight: 950, letterSpacing: '-0.06em', lineHeight: 1.04, marginBottom: '1.5rem', whiteSpace: 'nowrap', color: '#ffffff' }}>
-            Every Missed Call, Booked Live.
+            Every Missed Call,{' '}
+            <span style={{ color: '#5f9438' }}>Booked Live.</span>
           </h1>
           <p className="sai-hero-sub" style={{ fontSize: 'clamp(0.7rem, 1.75vw, 1.08rem)', color: 'rgba(255,255,255,0.72)', maxWidth: 'none', margin: '0 0 2.75rem', lineHeight: 1.6 }}>
             <span style={{ whiteSpace: 'nowrap' }}>SAI answers every missed call live, qualifies the caller, and books your calendar</span>{' '}
