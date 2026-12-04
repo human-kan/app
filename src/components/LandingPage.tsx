@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import type { SakugaSliderElement } from '../types/sakuga';
 import { Shield, Zap, ChevronRight, Activity, PhoneCall, Mic2, CalendarCheck, Clock, HeartPulse, Sparkles, ArrowRight, Globe, Coffee, Umbrella, Users2, Rocket, X, Send, Trophy, CheckCircle2, Menu } from 'lucide-react';
 import Logo from './Logo';
 import PremiumFooter from './PremiumFooter';
@@ -40,10 +41,10 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, onWhyChooseUsCl
         : monthlyLoss;
   const periodSaiCost =
     calcPeriod === 'Weekly'
-      ? Math.round(500 / 4.33)
+      ? Math.round(499 / 4.33)
       : calcPeriod === 'Yearly'
-        ? 6000
-        : 500;
+        ? 499 * 12
+        : 499;
   const netSaved = periodLoss - periodSaiCost;
   const periodSuffix = calcPeriod === 'Weekly' ? '/wk' : calcPeriod === 'Yearly' ? '/yr' : '/mo';
 
@@ -194,36 +195,42 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, onWhyChooseUsCl
               <div className="sai-calc-sliders" style={{ display: 'flex', flexDirection: 'column', gap: '1.35rem' }}>
                 <CalculatorSlider
                   id="calc-missed-calls"
+                  name="missedCalls"
                   label="Missed Calls / Month"
                   valueLabel={`${missedCalls} calls`}
                   min={10}
                   max={100}
                   step={10}
                   value={missedCalls}
+                  unit=" calls"
                   minLabel="10"
                   maxLabel="100"
                   onChange={setMissedCalls}
                 />
                 <CalculatorSlider
                   id="calc-client-value"
+                  name="avgClientValue"
                   label="Avg Client Value"
                   valueLabel={`$${avgClientValue.toLocaleString()}`}
                   min={100}
                   max={1000}
                   step={50}
                   value={avgClientValue}
+                  unit=" USD"
                   minLabel="$100"
                   maxLabel="$1,000"
                   onChange={setAvgClientValue}
                 />
                 <CalculatorSlider
                   id="calc-conversion-rate"
+                  name="conversionRate"
                   label="Conversion Rate"
                   valueLabel={`${conversionRate}%`}
                   min={10}
                   max={100}
                   step={5}
                   value={conversionRate}
+                  unit="%"
                   minLabel="10%"
                   maxLabel="100%"
                   onChange={setConversionRate}
@@ -254,7 +261,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, onWhyChooseUsCl
 
                 <div>
                   <div style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', marginBottom: '0.35rem' }}>
-                    You Still Keep (After SAI&apos;s $500/mo)
+                    You Still Keep (After SAI&apos;s $499/mo)
                   </div>
                   <div className="sai-calc-net-num" style={{ fontSize: 'clamp(1.6rem, 3vw, 2.05rem)', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, color: '#7db34b' }}>
                     {netSaved > 0 ? `+$${netSaved.toLocaleString()}` : `$0`}
@@ -375,12 +382,14 @@ const StatItem = ({ label, value }: { label: string, value: string }) => (
 
 interface CalculatorSliderProps {
   id: string;
+  name: string;
   label: string;
   valueLabel: string;
   min: number;
   max: number;
   step: number;
   value: number;
+  unit: string;
   minLabel: string;
   maxLabel: string;
   onChange: (val: number) => void;
@@ -388,21 +397,60 @@ interface CalculatorSliderProps {
 
 const CalculatorSlider: React.FC<CalculatorSliderProps> = ({
   id,
+  name,
   label,
   valueLabel,
   min,
   max,
   step,
   value,
+  unit,
   minLabel,
   maxLabel,
   onChange
 }) => {
-  const pct = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
+  const sliderRef = useRef<SakugaSliderElement | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  useEffect(() => {
+    const el = sliderRef.current;
+    if (!el) return;
+
+    const hideBubble = () => {
+      const bubble = el.shadowRoot?.querySelector('.val') as HTMLElement | null;
+      if (bubble) {
+        bubble.style.display = 'none';
+      }
+    };
+    hideBubble();
+    customElements.whenDefined('sakuga-slider').then(hideBubble);
+
+    const handleUpdate = () => {
+      const next = Number(el.value);
+      if (!Number.isNaN(next)) {
+        onChangeRef.current(next);
+      }
+    };
+
+    el.addEventListener('input', handleUpdate);
+    el.addEventListener('change', handleUpdate);
+    return () => {
+      el.removeEventListener('input', handleUpdate);
+      el.removeEventListener('change', handleUpdate);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = sliderRef.current;
+    if (el && Number(el.value) !== value) {
+      el.value = String(value);
+    }
+  }, [value]);
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.55rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
         <label htmlFor={id} style={{ fontSize: '0.82rem', fontWeight: 700, color: 'rgba(255,255,255,0.86)' }}>
           {label}
         </label>
@@ -420,66 +468,19 @@ const CalculatorSlider: React.FC<CalculatorSliderProps> = ({
         </span>
       </div>
 
-      <div style={{ position: 'relative', height: '22px', display: 'flex', alignItems: 'center' }}>
-        <div style={{
-          position: 'relative',
-          width: '100%',
-          height: '5px',
-          borderRadius: '999px',
-          background: 'rgba(255, 255, 255, 0.1)',
-          border: '1px solid rgba(255, 236, 212, 0.12)',
-          overflow: 'hidden'
-        }}>
-          <div style={{
-            width: `${pct}%`,
-            height: '100%',
-            borderRadius: '999px',
-            background: 'linear-gradient(90deg, #4b7a29, #7db34b)',
-            boxShadow: '0 0 10px rgba(125, 179, 75, 0.35)'
-          }} />
-        </div>
+      <sakuga-slider
+        ref={sliderRef}
+        id={id}
+        name={name}
+        label={label}
+        min={String(min)}
+        max={String(max)}
+        step={String(step)}
+        value={String(value)}
+        unit={unit}
+      />
 
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: '50%',
-            left: `${pct}%`,
-            transform: 'translate(-50%, -50%)',
-            width: '18px',
-            height: '18px',
-            borderRadius: '50%',
-            background: '#7db34b',
-            border: '2px solid #ffffff',
-            boxShadow: '0 2px 10px rgba(0, 0, 0, 0.45), 0 0 12px rgba(125, 179, 75, 0.5)',
-            pointerEvents: 'none'
-          }}
-        />
-
-        <input
-          id={id}
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onInput={(e) => onChange(Number((e.target as HTMLInputElement).value))}
-          onChange={(e) => onChange(Number(e.target.value))}
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: '-9px',
-            width: 'calc(100% + 18px)',
-            height: '100%',
-            margin: 0,
-            opacity: 0,
-            cursor: 'grab',
-            touchAction: 'none'
-          }}
-        />
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'rgba(255,255,255,0.38)', marginTop: '0.25rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'rgba(255,255,255,0.38)', marginTop: '0.15rem' }}>
         <span>{minLabel}</span>
         <span>{maxLabel}</span>
       </div>

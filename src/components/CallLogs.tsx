@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PhoneOutgoing, PhoneIncoming, CheckCircle, Heart, TrendingUp, MoreHorizontal } from 'lucide-react';
+import { PhoneOutgoing, PhoneIncoming, CheckCircle, Heart, CircleDollarSign, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { VapiMetrics } from '../hooks/useVapiData';
 import TranscriptModal from './TranscriptModal';
 
@@ -17,9 +17,28 @@ const CallLogs: React.FC<CallLogsProps> = ({ metrics }) => {
   // --- 🧠 SENTIMENT ENGINE ---
   const getSentimentConfig = (label: string) => {
     switch (label) {
-      case 'High Value': return { icon: <TrendingUp size={12} />, color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.1)' };
-      case 'Scheduled': return { icon: <CheckCircle size={12} />, color: '#7db34b', bg: 'rgba(24, 45, 9, 0.35)' };
-      case 'Satisfied': default: return { icon: <Heart size={12} />, color: 'var(--accent-light)', bg: 'rgba(103, 232, 249, 0.1)' };
+      case 'High Value':
+        return {
+          icon: <CircleDollarSign size={13} />,
+          color: 'var(--gd-ochre, #f1be58)',
+          bg: 'rgba(241, 190, 88, 0.12)',
+          border: 'rgba(241, 190, 88, 0.32)',
+        };
+      case 'Scheduled':
+        return {
+          icon: <CheckCircle size={13} />,
+          color: '#7db34b',
+          bg: 'rgba(24, 45, 9, 0.35)',
+          border: 'rgba(125, 179, 75, 0.28)',
+        };
+      case 'Satisfied':
+      default:
+        return {
+          icon: <Heart size={13} />,
+          color: 'var(--accent-light)',
+          bg: 'rgba(103, 232, 249, 0.1)',
+          border: 'rgba(103, 232, 249, 0.24)',
+        };
     }
   };
 
@@ -92,43 +111,51 @@ const CallLogs: React.FC<CallLogsProps> = ({ metrics }) => {
                       {((call.endedAt ? new Date(call.endedAt).getTime() - new Date(call.createdAt).getTime() : 120000) / 60000).toFixed(1)}m
                     </td>
                     <td style={{ padding: '1rem', fontSize: '0.875rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
-                          <span style={{ 
+                      <div
+                        style={{
+                          position: 'relative',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          color: config.color,
+                          background: config.bg,
+                          border: `1px solid ${config.border}`,
+                          padding: '5px 11px',
+                          borderRadius: '999px',
+                          fontSize: '0.76rem',
+                          fontWeight: 600,
+                          lineHeight: 1.2,
+                          whiteSpace: 'nowrap',
+                          transition: 'all 0.2s',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }} aria-hidden="true">
+                          {config.icon}
+                        </span>
+                        <span>{currentLabel}</span>
+                        <ChevronDown size={11} style={{ opacity: 0.65, flexShrink: 0 }} aria-hidden="true" />
+                        <select
+                          aria-label={`Audit sentiment: ${currentLabel}`}
+                          value={currentLabel}
+                          onChange={(e) => onUpdateSentiment?.(call.id, e.target.value)}
+                          style={{
                             position: 'absolute',
-                            left: '10px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            pointerEvents: 'none',
-                            color: config.color
-                          }}>
-                            {config.icon}
-                          </span>
-                          <select 
-                            value={currentLabel}
-                            onChange={(e) => onUpdateSentiment?.(call.id, e.target.value)}
-                            style={{ 
-                              appearance: 'none',
-                              color: config.color, 
-                              background: config.bg, 
-                              padding: '4px 10px 4px 28px', 
-                              borderRadius: '20px',
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.02em',
-                              border: '1px solid transparent',
-                              cursor: 'pointer',
-                              outline: 'none',
-                              transition: 'all 0.2s'
-                            }}
-                          >
-                            <option value="Satisfied">Satisfied</option>
-                            <option value="Scheduled">Scheduled</option>
-                            <option value="High Value">High Value</option>
-                          </select>
-                        </div>
-                        {currentLabel === 'High Value' && <span style={{ color: '#f59e0b', fontSize: '0.75rem' }}>💰</span>}
+                            inset: 0,
+                            width: '100%',
+                            height: '100%',
+                            opacity: 0,
+                            padding: 0,
+                            margin: 0,
+                            border: 'none',
+                            background: 'var(--bg-secondary)',
+                            color: 'var(--text-primary)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <option value="Satisfied">Satisfied</option>
+                          <option value="Scheduled">Scheduled</option>
+                          <option value="High Value">High Value</option>
+                        </select>
                       </div>
                     </td>
                     <td style={{ padding: '1rem', fontSize: '0.875rem', textAlign: 'right' }}>

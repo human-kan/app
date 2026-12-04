@@ -4,12 +4,13 @@ import { AppUser } from '../users';
 import Logo from './Logo';
 
 interface LoginPageProps {
-  onLogin: (user: AppUser) => void;
+  onLogin: (user: AppUser) => void | Promise<void>;
   onBack: () => void;
+  onSupportClick?: () => void;
   users: AppUser[];
 }
 
-const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onBack, users }) => {
+const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onBack, onSupportClick, users }) => {
   const [id, setId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -21,10 +22,16 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onBack, users }) => {
     setError('');
     setLoading(true);
 
-    setTimeout(() => {
+    setTimeout(async () => {
       const user = users.find(u => u.id === id.trim() && u.password === password);
       if (user) {
-        onLogin(user);
+        try {
+          await onLogin(user);
+        } catch (err) {
+          console.error('[Login] Failed to load dashboard:', err);
+          setError('Unable to load dashboard. Please try again.');
+          setLoading(false);
+        }
       } else {
         setError('Verification failed. Invalid ID or password.');
         setLoading(false);
@@ -207,12 +214,21 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onBack, users }) => {
 
         {/* Footer links inside card */}
         <div style={{ marginTop: '1.75rem', paddingTop: '1.25rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.9rem', alignItems: 'center' }}>
-          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: '0.8rem' }}>
+          <p style={{ color: 'rgba(255,255,255,0.68)', fontSize: '0.82rem' }}>
             New to SAI?{' '}
             <button
               type="button"
               onClick={() => alert("Contact hi@smthin.com for account provisioning.")}
-              style={{ background: 'none', border: 'none', color: 'var(--accent-teal)', fontWeight: 650, cursor: 'pointer', padding: 0 }}
+              style={{
+                background: 'none',
+                border: 'none',
+                color: '#8fd058',
+                fontWeight: 700,
+                cursor: 'pointer',
+                padding: 0,
+                textDecoration: 'underline',
+                textUnderlineOffset: '3px',
+              }}
             >
               Request Access
             </button>
@@ -239,12 +255,58 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onBack, users }) => {
         </div>
       </div>
 
-      <footer style={{ marginTop: '1.75rem', textAlign: 'center', opacity: 0.45 }}>
-        <div className="footer-content" style={{ justifyContent: 'center', fontSize: '0.75rem', gap: '1rem' }}>
-          <span>&copy; 2026 SAI: Smthin&apos; Assistive Intelligence</span>
-          <span className="footer-divider" />
-          <a href="https://smthin.com" target="_blank" rel="noopener noreferrer">Support Portal</a>
-        </div>
+      <footer
+        style={{
+          marginTop: '1.5rem',
+          textAlign: 'center',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          padding: '8px 16px',
+          borderRadius: '999px',
+          background: 'rgba(20, 16, 15, 0.58)',
+          border: '1px solid rgba(255, 236, 212, 0.14)',
+          fontSize: '0.76rem',
+          color: 'rgba(255, 255, 255, 0.78)',
+          position: 'relative',
+          zIndex: 1,
+        }}
+      >
+        <span>&copy; 2026 SAI: Smthin&apos; Assistive Intelligence</span>
+        <span
+          aria-hidden="true"
+          style={{
+            width: '4px',
+            height: '4px',
+            borderRadius: '50%',
+            backgroundColor: 'rgba(255, 255, 255, 0.42)',
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            if (onSupportClick) {
+              onSupportClick();
+            } else {
+              window.location.href = '/contact';
+            }
+          }}
+          style={{
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            color: '#8fd058',
+            fontSize: 'inherit',
+            fontWeight: 600,
+            cursor: 'pointer',
+            textDecoration: 'underline',
+            textUnderlineOffset: '3px',
+          }}
+        >
+          Support Portal
+        </button>
       </footer>
     </div>
   );

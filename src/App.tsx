@@ -7,13 +7,17 @@ import BookMeetingPage from './components/BookMeetingPage';
 import ContactPage from './components/ContactPage';
 import LoginPage from './components/LoginPage';
 import BackgroundVideo from './components/BackgroundVideo';
+import AsciiButterfliesOverlay from './components/AsciiButterfliesOverlay';
 import { useVapiData } from './hooks/useVapiData';
 import { Activity } from 'lucide-react';
 import { AppUser } from './users';
 import { db } from './db';
 
-const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard'));
-const ClientDashboard = lazy(() => import('./components/ClientDashboard'));
+const loadSuperAdminDashboard = () => import('./components/SuperAdminDashboard');
+const loadClientDashboard = () => import('./components/ClientDashboard');
+
+const SuperAdminDashboard = lazy(loadSuperAdminDashboard);
+const ClientDashboard = lazy(loadClientDashboard);
 const ChatWidget = lazy(() => import('./components/ChatWidget'));
 
 function App() {
@@ -22,6 +26,8 @@ function App() {
   const [dbError, setDbError] = useState<string | null>(null);
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [ReadySuperAdminDashboard, setReadySuperAdminDashboard] = useState<React.ComponentType<any> | null>(null);
+  const [ReadyClientDashboard, setReadyClientDashboard] = useState<React.ComponentType<any> | null>(null);
   const [avgClientValue, setAvgClientValue] = useState('350');
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [latency, setLatency] = useState('0.6s');
@@ -48,6 +54,13 @@ function App() {
   };
 
   useEffect(() => {
+    if (viewMode === 'login') {
+      loadSuperAdminDashboard().then((m) => setReadySuperAdminDashboard(() => m.default));
+      loadClientDashboard().then((m) => setReadyClientDashboard(() => m.default));
+    }
+  }, [viewMode]);
+
+  useEffect(() => {
     const handlePopState = () => {
       setViewMode(getViewFromPath(window.location.pathname));
     };
@@ -60,10 +73,10 @@ function App() {
     const initDb = async () => {
       try {
         let users = await db.getUsers();
-        
+
         // Seed logic removed for production readiness.
         // If users were empty, it now stays empty until provisioned via console.
-        
+
         setAllUsers(users);
         const announce = await db.getAnnouncement();
         setGlobalAnnouncement(announce);
@@ -164,10 +177,20 @@ function App() {
   const assistantId = currentUser?.vapiAssistantId ?? '';
   const vapiMetrics = useVapiData(assistantId, avgClientValue);
 
-  const handleLogin = (user: AppUser) => {
+  const handleLogin = async (user: AppUser) => {
     // We re-check the user against the latest allUsers state in case of updates
-    const latestUser = allUsers.find(u => u.id === user.id);
-    setCurrentUser(latestUser || user);
+    const latestUser = allUsers.find(u => u.id === user.id) || user;
+    if (latestUser.role === 'superadmin') {
+      if (!ReadySuperAdminDashboard) {
+        const mod = await loadSuperAdminDashboard();
+        setReadySuperAdminDashboard(() => mod.default);
+      }
+    } else if (!ReadyClientDashboard) {
+      const mod = await loadClientDashboard();
+      setReadyClientDashboard(() => mod.default);
+    }
+    setCurrentUser(latestUser);
+    document.querySelector('.app-scroll-container')?.scrollTo({ top: 0 });
   };
 
   const handleSetAnnouncement = async (msg: string) => {
@@ -190,11 +213,11 @@ function App() {
   };
 
   const updateUser = async (updatedUser: AppUser) => {
-    setAllUsers(prev => prev.map(u => 
+    setAllUsers(prev => prev.map(u =>
       u.id === updatedUser.id ? { ...u, ...updatedUser, displayName: updatedUser.practiceName || u.displayName } : u
     ));
     await db.upsertUser(updatedUser);
-    
+
     if (currentUser && currentUser.id === updatedUser.id) {
       setCurrentUser(prev => prev ? { ...prev, ...updatedUser } : null);
     }
@@ -227,9 +250,9 @@ function App() {
   const toggleUserPermission = async (userId: string, permission: keyof AppUser['permissions']) => {
     const user = allUsers.find(u => u.id === userId);
     if (!user) return;
-    const updated = { 
-      ...user, 
-      permissions: { ...user.permissions, [permission]: !user.permissions[permission] } 
+    const updated = {
+      ...user,
+      permissions: { ...user.permissions, [permission]: !user.permissions[permission] }
     };
     setAllUsers(prev => prev.map(u => u.id === userId ? updated : u));
     await db.upsertUser(updated);
@@ -264,9 +287,9 @@ function App() {
         <div>
           <h2 style={{ color: 'var(--accent-amber)', marginBottom: '0.5rem' }}>Cloud Sync Failed</h2>
           <p style={{ color: 'var(--text-muted)', maxWidth: '400px' }}>{dbError}</p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="btn-primary" 
+          <button
+            onClick={() => window.location.reload()}
+            className="btn-primary"
             style={{ marginTop: '1.5rem', background: 'var(--accent-amber)', color: 'white' }}
           >
             Retry Connection
@@ -281,28 +304,29 @@ function App() {
     return (
       <>
         <BackgroundVideo />
+        {viewMode !== 'book' && <AsciiButterfliesOverlay />}
         <div className="app-scroll-container">
           <Suspense fallback={null}>
             {viewMode === 'landing' && (
-              <LandingPage 
-                onLoginClick={() => navigateView('login')} 
+              <LandingPage
+                onLoginClick={() => navigateView('login')}
                 onWhyChooseUsClick={() => navigateView('why-choose-us')}
                 onFAQClick={() => navigateView('faq')}
                 onBookClick={() => navigateView('book')}
                 onContactClick={() => navigateView('contact')}
-                onGetAccessClick={() => alert("SAI: Smthin' Assistive Intelligence is currently in private beta for selected agencies. Please contact hi@smthin.com to request access.")} 
+                onGetAccessClick={() => alert("SAI: Smthin' Assistive Intelligence is currently in private beta for selected agencies. Please contact hi@smthin.com to request access.")}
               />
             )}
 
             {viewMode === 'why-choose-us' && (
-              <WhyChooseUsPage 
+              <WhyChooseUsPage
                 onBack={() => navigateView('landing')}
                 onGetAccessClick={() => alert('Access request system coming soon!')}
               />
             )}
 
             {viewMode === 'faq' && (
-              <FAQPage 
+              <FAQPage
                 onBack={() => navigateView('landing')}
                 onGetAccessClick={() => alert('Access request system coming soon!')}
               />
@@ -317,7 +341,12 @@ function App() {
             )}
 
             {viewMode === 'login' && (
-              <LoginPage onLogin={handleLogin} onBack={() => navigateView('landing')} users={allUsers} />
+              <LoginPage
+                onLogin={handleLogin}
+                onBack={() => navigateView('landing')}
+                onSupportClick={() => navigateView('contact')}
+                users={allUsers}
+              />
             )}
           </Suspense>
         </div>
@@ -331,16 +360,17 @@ function App() {
 
   // SUPER ADMIN VIEW
   if (currentUser.role === 'superadmin') {
+    const ActiveSuperAdmin = ReadySuperAdminDashboard || SuperAdminDashboard;
     return (
       <>
         <BackgroundVideo />
         <div className="app-scroll-container">
           <Suspense fallback={null}>
-            <SuperAdminDashboard 
-              users={allUsers} 
+            <ActiveSuperAdmin
+              users={allUsers}
               announcement={globalAnnouncement}
               onSetAnnouncement={handleSetAnnouncement}
-              onAddUser={addUser} 
+              onAddUser={addUser}
               onUpdateUser={updateUser}
               onMarkPaid={markPaymentCollected}
               onUpdateNotes={updateUserNotes}
@@ -363,12 +393,13 @@ function App() {
   }
 
   // STANDARD PRACTICE VIEW
+  const ActiveClientDashboard = ReadyClientDashboard || ClientDashboard;
   return (
     <>
       <BackgroundVideo />
       <div className="app-scroll-container">
         <Suspense fallback={null}>
-          <ClientDashboard
+          <ActiveClientDashboard
             currentUser={currentUser}
             vapiMetrics={vapiMetrics}
             globalAnnouncement={globalAnnouncement}
