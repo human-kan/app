@@ -881,7 +881,7 @@
             0.012 * b,
             0.37 + r,
             (0.12 + r) * b,
-            [148, 138, 48],
+            [253, 251, 212],
             s > 120 ? "o" : void 0,
           );
         const h = Math.max(0, -Math.sin(t.phase)) * (1 - t.glide),
@@ -1767,7 +1767,7 @@
               (this.cellAlpha[$] = Math.round(R((gp ? 0.24 + 0.36 * it : 0.58) * gd, 0.14, 0.9) * 255)),
               (this.cellPrism[$] = Math.round(R(pp, 0, 1) * 255)),
               (l[$] = gp
-                ? Tt(Math.min(255, T * 1.45 + 48), Math.min(255, O * 1.4 + 44), Math.min(255, H * 1.4 + 28))
+                ? Tt(253, 251, 212)
                 : this.fade(T, O, H, Math.min(1, o + 0.55 - 0.45 * it))),
               (c[$] = st.charCodeAt((et >>> 8) % st.length));
             continue;
@@ -1821,17 +1821,10 @@
             Et = (Nt >>> 8) & 255,
             It = Nt & 255;
           gp
-            ? P === ze
-              ? ((K = z ?? $s),
-                ([bt, vt, St] = [kt * 2.2 + 86, Et * 2.1 + 80, It * 2.1 + 48]))
-              : P === V
-                ? ((K = z ?? Cs),
-                  ([bt, vt, St] = [kt * 2.2 + 94, Et * 2.1 + 88, It * 2.1 + 54]))
-                : P === Ye
-                  ? ((K = z ?? Ds),
-                    ([bt, vt, St] = [kt * 1.2 + 44, Et * 1.2 + 40, It * 1.2 + 28]))
-                  : ((K = z ?? Ie),
-                    ([bt, vt, St] = [kt * 1.9 + 64, Et * 1.85 + 60, It * 1.85 + 38]))
+            ? ((K =
+                z ??
+                (P === ze ? $s : P === V ? Cs : P === Ye ? Ds : Ie)),
+              ([bt, vt, St] = [253, 251, 212]))
             : P === ze
               ? ((K = z ?? $s),
                 ([bt, vt, St] = this.light // patch (c)
@@ -1858,7 +1851,11 @@
           }
           c[$] = Yt;
           const je = P === wt ? y : P === xt ? y / 3 : 0;
-          l[$] = qt < je ? Tt(...Mt[et % Mt.length]) : Tt(bt, vt, St);
+          l[$] = gp
+            ? Tt(bt, vt, St)
+            : qt < je
+              ? Tt(...Mt[et % Mt.length])
+              : Tt(bt, vt, St);
         }
     }
     line(e, s, i, n, a, o, r) {
