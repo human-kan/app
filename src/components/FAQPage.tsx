@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronDown, Plus, Minus, ShieldCheck, Sparkles, Briefcase } from 'lucide-react';
 import Logo from './Logo';
+import G2GlassBox from './G2Surface';
 import PremiumFooter from './PremiumFooter';
 
 interface FAQPageProps {
@@ -105,25 +106,30 @@ const FAQPage: React.FC<FAQPageProps> = ({ onBack }) => {
       <div role="main" style={{ position: 'relative', zIndex: 10 }}>
         {/* --- NAVIGATION --- */}
         <div className="sai-nav-wrap" style={{ position: 'fixed', top: '34px', left: '50%', transform: 'translateX(-50%)', width: '88%', maxWidth: '1160px', zIndex: 1000 }}>
-          <nav className="sai-nav" style={{ 
-            padding: '0.95rem 2.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            background: 'linear-gradient(165deg, rgb(255 237 213 / 11%), transparent 32% 73%, rgb(255 237 213 / 11%)), rgb(35 27 26 / 64%)',
-            backdropFilter: 'blur(1.8px) saturate(135%)',
-            WebkitBackdropFilter: 'blur(1.8px) saturate(135%)',
-            borderRadius: '22px', border: '1px solid rgb(255 236 212 / 24%)',
-            boxShadow: 'inset 1px 1px 1px rgb(255 242 225 / 38%), inset -1px -1px 1px rgb(11 6 5 / 34%), 0 20px 40px rgb(10 4 3 / 26%)'
-          }}>
+          <G2GlassBox
+            as="nav"
+            className="sai-nav"
+            radius={22}
+            mobileRadius={12}
+            style={{
+              padding: '0.95rem 2.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              background: 'linear-gradient(165deg, rgb(255 237 213 / 11%), transparent 32% 73%, rgb(255 237 213 / 11%)), rgb(35 27 26 / 64%)',
+              backdropFilter: 'blur(1.8px) saturate(135%)',
+              WebkitBackdropFilter: 'blur(1.8px) saturate(135%)',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', cursor: 'pointer' }} onClick={onBack}>
               <Logo size={36} />
               <span style={{ fontWeight: 950, fontSize: '1.35rem', letterSpacing: '-0.04em' }}>SAI</span>
             </div>
             <button 
+              className="sai-nav-back"
               onClick={onBack}
               style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.85rem', padding: '10px 20px', borderRadius: '14px' }}
             >
               <ChevronLeft size={18} /> Home
             </button>
-          </nav>
+          </G2GlassBox>
         </div>
 
         {/* --- HERO --- */}

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { SakugaSliderElement } from '../types/sakuga';
 import { Shield, Zap, ChevronRight, Activity, PhoneCall, Mic2, CalendarCheck, Clock, HeartPulse, Sparkles, ArrowRight, Globe, Coffee, Umbrella, Users2, Rocket, X, Send, Trophy, CheckCircle2, Menu } from 'lucide-react';
 import Logo from './Logo';
+import G2GlassBox from './G2Surface';
 import PremiumFooter from './PremiumFooter';
 import { db } from '../db';
 import { triggerOutboundCall } from '../vapiOutbound';
@@ -89,14 +90,21 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, onWhyChooseUsCl
 
         {/* --- NAVIGATION --- */}
         <div className="sai-nav-wrap" style={{ position: 'fixed', top: '34px', left: '50%', transform: 'translateX(-50%)', width: '88%', maxWidth: '1160px', zIndex: 1000 }}>
-          <nav className="sai-nav" style={{
-            padding: '0.95rem 2.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            background: 'linear-gradient(165deg, rgb(255 237 213 / 11%), transparent 32% 73%, rgb(255 237 213 / 11%)), rgb(35 27 26 / 64%)',
-            backdropFilter: 'blur(1.8px) saturate(135%)',
-            WebkitBackdropFilter: 'blur(1.8px) saturate(135%)',
-            borderRadius: '22px', border: '1px solid rgb(255 236 212 / 24%)',
-            boxShadow: 'inset 1px 1px 1px rgb(255 242 225 / 38%), inset -1px -1px 1px rgb(11 6 5 / 34%), 0 15px 35px rgb(10 4 3 / 24%)'
-          }}>
+          <G2GlassBox
+            as="nav"
+            className="sai-nav"
+            radius={22}
+            mobileRadius={12}
+            style={{
+              padding: '0.95rem 2.25rem',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              background: 'linear-gradient(165deg, rgb(255 237 213 / 11%), transparent 32% 73%, rgb(255 237 213 / 11%)), rgb(35 27 26 / 64%)',
+              backdropFilter: 'blur(1.8px) saturate(135%)',
+              WebkitBackdropFilter: 'blur(1.8px) saturate(135%)',
+            }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
               <Logo size={34} />
               <span style={{ fontWeight: 900, fontSize: '1.35rem', letterSpacing: '-0.04em' }}>SAI</span>
@@ -116,14 +124,20 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick, onWhyChooseUsCl
             >
               {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
-          </nav>
+          </G2GlassBox>
           {mobileMenuOpen && (
-            <div className="sai-mobile-drawer">
+            <G2GlassBox
+              as="div"
+              className="sai-mobile-drawer"
+              radius={12}
+              mobileRadius={12}
+              topHighlightColor="rgb(255 242 225 / 30%)"
+            >
               <button type="button" onClick={() => { setMobileMenuOpen(false); onWhyChooseUsClick(); }}>Why Choose Us?</button>
               <button type="button" onClick={() => { setMobileMenuOpen(false); onFAQClick(); }}>FAQ</button>
               <button type="button" onClick={() => { setMobileMenuOpen(false); onContactClick(); }}>Contact</button>
               <button type="button" className="sai-mobile-portal-btn" onClick={() => { setMobileMenuOpen(false); onLoginClick(); }}>Client Portal</button>
-            </div>
+            </G2GlassBox>
           )}
         </div>
 

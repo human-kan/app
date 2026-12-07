@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChevronLeft, Mail, Phone, Zap, Calendar, ArrowRight } from 'lucide-react';
 import Logo from './Logo';
+import G2GlassBox from './G2Surface';
 import PremiumFooter from './PremiumFooter';
 
 interface ContactPageProps {
@@ -33,8 +34,11 @@ const ContactPage: React.FC<ContactPageProps> = ({ onBack, onBookClick }) => {
             zIndex: 1000,
           }}
         >
-          <nav
+          <G2GlassBox
+            as="nav"
             className="sai-nav"
+            radius={22}
+            mobileRadius={12}
             style={{
               padding: '0.95rem 2.25rem',
               display: 'flex',
@@ -44,10 +48,6 @@ const ContactPage: React.FC<ContactPageProps> = ({ onBack, onBookClick }) => {
                 'linear-gradient(165deg, rgb(255 237 213 / 11%), transparent 32% 73%, rgb(255 237 213 / 11%)), rgb(35 27 26 / 64%)',
               backdropFilter: 'blur(1.8px) saturate(135%)',
               WebkitBackdropFilter: 'blur(1.8px) saturate(135%)',
-              borderRadius: '22px',
-              border: '1px solid rgb(255 236 212 / 24%)',
-              boxShadow:
-                'inset 1px 1px 1px rgb(255 242 225 / 38%), inset -1px -1px 1px rgb(11 6 5 / 34%), 0 20px 40px rgb(10 4 3 / 26%)',
             }}
           >
             <div
@@ -59,6 +59,7 @@ const ContactPage: React.FC<ContactPageProps> = ({ onBack, onBookClick }) => {
             </div>
             <button
               type="button"
+              className="sai-nav-back"
               onClick={onBack}
               style={{
                 background: 'rgba(255,255,255,0.05)',
@@ -76,7 +77,7 @@ const ContactPage: React.FC<ContactPageProps> = ({ onBack, onBookClick }) => {
             >
               <ChevronLeft size={18} /> Home
             </button>
-          </nav>
+          </G2GlassBox>
         </div>
 
         {/* --- HERO --- */}

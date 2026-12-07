@@ -8,6 +8,7 @@ import ContactPage from './components/ContactPage';
 import LoginPage from './components/LoginPage';
 import BackgroundVideo from './components/BackgroundVideo';
 import AsciiButterfliesOverlay from './components/AsciiButterfliesOverlay';
+import SiteFrameBezel from './components/SiteFrameBezel';
 import { useVapiData } from './hooks/useVapiData';
 import { Activity } from 'lucide-react';
 import { AppUser } from './users';
@@ -351,9 +352,9 @@ function App() {
           </Suspense>
         </div>
         <Suspense fallback={null}>
-          <ChatWidget />
+          <ChatWidget onBookClick={() => navigateView('book')} />
         </Suspense>
-        <div className="site-frame-overlay" aria-hidden="true" />
+        <SiteFrameBezel />
       </>
     );
   }
@@ -387,7 +388,7 @@ function App() {
         <Suspense fallback={null}>
           <ChatWidget />
         </Suspense>
-        <div className="site-frame-overlay" aria-hidden="true" />
+        <SiteFrameBezel />
       </>
     );
   }
@@ -415,7 +416,7 @@ function App() {
       <Suspense fallback={null}>
         <ChatWidget />
       </Suspense>
-      <div className="site-frame-overlay" aria-hidden="true" />
+      <SiteFrameBezel />
     </>
   );
 }

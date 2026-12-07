@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, Lock } from 'lucide-react';
 import Logo from './Logo';
+import G2GlassBox from './G2Surface';
 import PremiumFooter from './PremiumFooter';
 
 interface BookMeetingPageProps {
@@ -51,8 +52,11 @@ const BookMeetingPage: React.FC<BookMeetingPageProps> = ({ onBack }) => {
             zIndex: 1000,
           }}
         >
-          <nav
+          <G2GlassBox
+            as="nav"
             className="sai-nav"
+            radius={22}
+            mobileRadius={12}
             style={{
               padding: '0.95rem 2.25rem',
               display: 'flex',
@@ -62,10 +66,6 @@ const BookMeetingPage: React.FC<BookMeetingPageProps> = ({ onBack }) => {
                 'linear-gradient(165deg, rgb(255 237 213 / 11%), transparent 32% 73%, rgb(255 237 213 / 11%)), rgb(35 27 26 / 64%)',
               backdropFilter: 'blur(1.8px) saturate(135%)',
               WebkitBackdropFilter: 'blur(1.8px) saturate(135%)',
-              borderRadius: '22px',
-              border: '1px solid rgb(255 236 212 / 24%)',
-              boxShadow:
-                'inset 1px 1px 1px rgb(255 242 225 / 38%), inset -1px -1px 1px rgb(11 6 5 / 34%), 0 20px 40px rgb(10 4 3 / 26%)',
             }}
           >
             <div
@@ -77,6 +77,7 @@ const BookMeetingPage: React.FC<BookMeetingPageProps> = ({ onBack }) => {
             </div>
             <button
               type="button"
+              className="sai-nav-back"
               onClick={onBack}
               style={{
                 background: 'rgba(255,255,255,0.05)',
@@ -94,7 +95,7 @@ const BookMeetingPage: React.FC<BookMeetingPageProps> = ({ onBack }) => {
             >
               <ChevronLeft size={18} /> Home
             </button>
-          </nav>
+          </G2GlassBox>
         </div>
 
         {/* --- HEADER --- */}

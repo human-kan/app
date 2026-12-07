@@ -1,9 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { MessageSquare, X, Send, Sparkles, Loader2, Minus, Maximize2 } from 'lucide-react';
+import { MessageSquare, X, Send, Sparkles, Loader2, Minus, Maximize2, Calendar, ArrowRight } from 'lucide-react';
 
 interface Message {
   role: 'system' | 'user' | 'assistant';
   content: string;
+}
+
+interface ChatWidgetProps {
+  onBookClick?: () => void;
 }
 
 const OPENROUTER_KEY = import.meta.env.VITE_OPENROUTER_KEY;
@@ -17,17 +21,64 @@ STRICT CONSTRAINTS:
 1. BE EXTREMELY CONCISE. Answer what is asked cleanly with zero fluff.
 2. SYMBOL BAN: Never use these symbols: * [ ] { } < >. No markdown.
 3. Keep responses to 1-2 short sentences whenever possible.
-4. ALWAYS nudge/push the user to book a free meeting using the exact bare link: https://calendly.com/smthin-tech/new-meeting
+4. For casual greetings or neutral informational questions where the user has not shown interest yet, answer naturally without attaching a booking link.
+5. Whenever the user shows buying or setup interest (asking about pricing, free trial, the 3-meeting guarantee, calendar integrations, how SAI helps their business/industry, mentioning missed calls, or asking to book, schedule, start, or get the link), answer concisely AND actively encourage/push them to book a quick call, attaching https://smthin.app/book on a new line at the end so the chat attaches a CTA button under your text.
+6. Never output calendly.com URLs; only attach https://smthin.app/book alongside your text when pushing a call or providing the booking CTA.
 
 KEY BUSINESS DATA:
 - PRICING: Flat $499 per month. $0 setup fee. No long-term contracts.
 - GUARANTEE: Free for 7 days with $0 upfront; billing only starts after SAI books at least 3 qualified meetings.
 - AVAILABILITY: 24/7/365. Handles unlimited simultaneous calls.
 - INTEGRATION: Works with Google Calendar, Outlook, and major scheduling systems.
-- BOOK FREE MEETING LINK: https://calendly.com/smthin-tech/new-meeting
+- BOOK FREE MEETING PAGE: https://smthin.app/book
 - EMAIL: hi@smthin.com`;
 
-const ChatWidget: React.FC = () => {
+const BOOKING_URL_PATTERN =
+  /(?:https?:\/\/)?(?:www\.)?(?:calendly\.com\/smthin-tech(?:\/[^\s)<>"']*)?|smthin\.app\/book(?:\/[^\s)<>"']*)?)|(?<![\w/:.-])\/book\b\/?/gi;
+const BOOKING_MD_LINK_PATTERN =
+  /\[([^\]]*)\]\(((?:https?:\/\/)?(?:www\.)?(?:calendly\.com\/smthin-tech(?:\/[^\s)]*)?|smthin\.app\/book(?:\/[^\s)]*)?)|\/book\b\/?)\)/gi;
+
+function parseAssistantMessage(raw: string): { text: string; hasBookingCta: boolean } {
+  let hasBookingCta = false;
+  let cleaned = raw.replace(BOOKING_MD_LINK_PATTERN, (_, label: string) => {
+    hasBookingCta = true;
+    const trimmed = label.trim().toLowerCase();
+    if (!trimmed || /^(here|link|book( a (meeting|call)| now| free (meeting|call))?|schedule)$/i.test(trimmed)) {
+      return '';
+    }
+    return label;
+  });
+
+  BOOKING_URL_PATTERN.lastIndex = 0;
+  if (BOOKING_URL_PATTERN.test(cleaned)) {
+    hasBookingCta = true;
+    BOOKING_URL_PATTERN.lastIndex = 0;
+    cleaned = cleaned.replace(BOOKING_URL_PATTERN, '');
+  }
+
+  if (hasBookingCta) {
+    cleaned = cleaned
+      .split('\n')
+      .map((line) =>
+        line
+          .replace(/[ \t]{2,}/g, ' ')
+          .replace(/\s+(?:at|via|on)\s+(?=(?:to|and|or)\b|[.,!?;:\-—]|$)/gi, ' ')
+          .replace(/\s+([.,!?;:])/g, '$1')
+          .replace(/\s*[:\-—]+\s*(?=[—-])/g, ' ')
+          .replace(/\s*(?:at|via|on)\s*[:\-—.]?\s*$/i, '.')
+          .replace(/\s*[:\-—]+\s*$/i, '.')
+          .replace(/\.{2,}$/, '.')
+          .trim()
+      )
+      .filter((line, idx, arr) => line.length > 0 || (idx > 0 && arr[idx - 1].length > 0))
+      .join('\n')
+      .trim();
+  }
+
+  return { text: cleaned, hasBookingCta };
+}
+
+const ChatWidget: React.FC<ChatWidgetProps> = ({ onBookClick }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
@@ -44,20 +95,42 @@ const ChatWidget: React.FC = () => {
   }, [messages]);
 
   const getLocalReply = (query: string) => {
-    const q = query.toLowerCase();
+    const q = query.toLowerCase().trim();
+    if (/^(hi|hello|hey|yo|sup|good (morning|afternoon|evening)|thanks?|thank you)[\s!?.]*$/.test(q)) {
+      return "Hey! Ask me how SAI handles missed calls, pricing, or how it fits your business.";
+    }
+
+    const asksBooking =
+      /\b(book\w*|schedule\w*|meeting\w*|appoint\w*|call|start|sign ?up|demo|link|get access|get started)\b/.test(q);
+    const showsInterest =
+      asksBooking ||
+      /\b(price|pricing|cost|how much|499|plan|fee|guarantee|refund|trial|free|contract|calendar|integrat\w*|ehr|dental|medical|med ?spa|hvac|plumb\w*|roof\w*|law|clinic|practice|business|missed|calls|interested|sounds good|tell me more|want|need|yes|yeah|sure)\b/.test(
+        q
+      );
+
     if (q.includes('price') || q.includes('cost') || q.includes('how much') || q.includes('499')) {
-      return "SAI costs a flat $499/month with $0 setup fees. Book a free meeting to launch your 7-day free trial: https://calendly.com/smthin-tech/new-meeting";
+      return "SAI costs a flat $499/month with $0 setup fees and starts free for 7 days. Book a quick free call below to lock in your setup:\nhttps://smthin.app/book";
     }
-    if (q.includes('guarantee') || q.includes('refund') || q.includes('booking')) {
-      return "You start free for 7 days with $0 upfront, and billing only starts after SAI books at least 3 meetings. Book your free meeting here: https://calendly.com/smthin-tech/new-meeting";
+    if (q.includes('guarantee') || q.includes('refund') || q.includes('trial') || q.includes('contract')) {
+      return "You start free for 7 days with $0 upfront, and billing only begins after SAI books 3 qualified meetings. Grab a quick call below to launch your trial:\nhttps://smthin.app/book";
     }
-    if (q.includes('calendar') || q.includes('integrate') || q.includes('ehr')) {
-      return "SAI integrates directly with Google Calendar and Outlook. Book a free meeting to see it live: https://calendly.com/smthin-tech/new-meeting";
+    if (q.includes('calendar') || q.includes('integrat') || q.includes('ehr')) {
+      return "SAI integrates directly with Google Calendar, Outlook, and major scheduling systems. Book a quick call below and we'll get yours connected:\nhttps://smthin.app/book";
     }
-    if (q.includes('start') || q.includes('trial') || q.includes('sign up') || q.includes('book') || q.includes('meeting')) {
-      return "Book a free meeting right here to launch your 7-day free trial: https://calendly.com/smthin-tech/new-meeting";
+    if (showsInterest) {
+      return "SAI answers every missed call 24/7, qualifies callers, and books straight to your calendar — backed by our 7-day free trial and 3-meeting guarantee. Book a quick call below to see it for your business:\nhttps://smthin.app/book";
     }
-    return "SAI recovers missed calls live 24/7 for $499/month, starting free for 7 days until 3 meetings are booked. Book a free meeting to get started: https://calendly.com/smthin-tech/new-meeting";
+    return "SAI answers missed calls 24/7, qualifies callers, and books your calendar. Want to see how it would work for your business?";
+  };
+
+  const handleBookNavigation = () => {
+    setIsOpen(false);
+    document.querySelector('.app-scroll-container')?.scrollTo({ top: 0 });
+    if (onBookClick) {
+      onBookClick();
+      return;
+    }
+    window.open('/book', '_blank', 'noopener,noreferrer');
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -235,33 +308,69 @@ const ChatWidget: React.FC = () => {
               scrollBehavior: 'smooth'
             }}
           >
-            {messages.map((m, i) => (
-              <div 
-                key={i} 
-                style={{
-                  alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
-                  maxWidth: '85%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '6px'
-                }}
-              >
-                <div style={{
-                  padding: '12px 16px',
-                  borderRadius: m.role === 'user' ? '18px 18px 2px 18px' : '18px 18px 18px 2px',
-                  background: m.role === 'user' ? 'var(--accent-teal)' : 'rgba(255,255,255,0.05)',
-                  color: m.role === 'user' ? 'white' : 'rgba(255,255,255,0.9)',
-                  fontSize: '0.9rem',
-                  lineHeight: 1.5,
-                  whiteSpace: 'pre-wrap'
-                }}>
-                  {m.content}
+            {messages.map((m, i) => {
+              const parsed =
+                m.role === 'assistant'
+                  ? parseAssistantMessage(m.content)
+                  : { text: m.content, hasBookingCta: false };
+              return (
+                <div 
+                  key={i} 
+                  style={{
+                    alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start',
+                    maxWidth: '85%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px'
+                  }}
+                >
+                  <div style={{
+                    padding: '12px 16px',
+                    borderRadius: m.role === 'user' ? '18px 18px 2px 18px' : '18px 18px 18px 2px',
+                    background: m.role === 'user' ? 'var(--accent-teal)' : 'rgba(255,255,255,0.05)',
+                    color: m.role === 'user' ? 'white' : 'rgba(255,255,255,0.9)',
+                    fontSize: '0.9rem',
+                    lineHeight: 1.5,
+                    whiteSpace: 'pre-wrap'
+                  }}>
+                    {parsed.text && <span>{parsed.text}</span>}
+                    {parsed.hasBookingCta && (
+                      <button
+                        type="button"
+                        onClick={handleBookNavigation}
+                        className="sai-chat-book-cta"
+                        style={{
+                          marginTop: parsed.text ? '10px' : 0,
+                          width: '100%',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          padding: '10px 14px',
+                          borderRadius: '12px',
+                          background: '#182D09',
+                          border: '1px solid rgba(143, 208, 88, 0.45)',
+                          color: '#ffffff',
+                          fontSize: '0.84rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          transition: 'background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease',
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                          <Calendar size={15} color="#8fd058" />
+                          Book a Free Call
+                        </span>
+                        <ArrowRight size={15} color="#8fd058" />
+                      </button>
+                    )}
+                  </div>
+                  <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.3)', alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                    {m.role === 'assistant' ? "SAI" : 'You'}
+                  </span>
                 </div>
-                <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.3)', alignSelf: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
-                  {m.role === 'assistant' ? "SAI" : 'You'}
-                </span>
-              </div>
-            ))}
+              );
+            })}
             {isLoading && (
               <div style={{ alignSelf: 'flex-start', display: 'flex', gap: '8px', alignItems: 'center', color: 'var(--accent-teal)', fontSize: '0.85rem' }}>
                 <Loader2 size={16} className="animate-spin" />

@@ -1,5 +1,6 @@
 import React from 'react';
 import Logo from './Logo';
+import G2GlassBox from './G2Surface';
 
 // Simple SVG social icons to avoid external dependencies
 const XIcon = () => (
@@ -36,19 +37,22 @@ const socialLinks = [
 
 const PremiumFooter: React.FC = () => {
   return (
-    <footer className="sai-footer" style={{ 
-      margin: '0 auto 4rem',
-      width: '92%',
-      maxWidth: '1200px',
-      borderRadius: '28px',
-      border: '1px solid rgb(255 236 212 / 24%)',
-      background: 'linear-gradient(144deg, rgb(106 88 81 / 24%), transparent 66%), rgb(38 30 29 / 56%)',
-      boxShadow: 'inset 0 1px 1px rgb(255 242 225 / 38%), inset 0 -1px 1px rgb(11 6 5 / 34%), 0 12px 30px rgb(10 4 3 / 18%)',
-      backdropFilter: 'blur(8px) saturate(135%)',
-      WebkitBackdropFilter: 'blur(8px) saturate(135%)',
-      overflow: 'hidden',
-      position: 'relative'
-    }}>
+    <G2GlassBox
+      as="footer"
+      className="sai-footer"
+      radius={22}
+      mobileRadius={12}
+      style={{
+        margin: '0 8px 20px 20px',
+        width: 'calc(100% - 28px)',
+        maxWidth: 'none',
+        background: 'linear-gradient(144deg, rgb(106 88 81 / 24%), transparent 66%), rgb(38 30 29 / 56%)',
+        backdropFilter: 'blur(8px) saturate(135%)',
+        WebkitBackdropFilter: 'blur(8px) saturate(135%)',
+        overflow: 'hidden',
+        position: 'relative',
+      }}
+    >
       {/* Subtle glow */}
       <div style={{
         position: 'absolute', bottom: 0, left: '50%', transform: 'translateX(-50%)',
@@ -57,7 +61,7 @@ const PremiumFooter: React.FC = () => {
       }} />
 
       {/* Main content */}
-      <div className="sai-footer-inner" style={{ padding: '1.5rem 3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '2rem' }}>
+      <div className="sai-footer-inner" style={{ padding: '1.5rem 6.75rem 1.5rem 3rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '2rem' }}>
         
         {/* Brand — Left */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -99,6 +103,7 @@ const PremiumFooter: React.FC = () => {
               <a
                 key={label}
                 href={href}
+                className="sai-footer-social"
                 target={href.startsWith('http') ? '_blank' : undefined}
                 rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
                 aria-label={label}
@@ -130,7 +135,7 @@ const PremiumFooter: React.FC = () => {
           </div>
         </div>
       </div>
-    </footer>
+    </G2GlassBox>
   );
 };
 
