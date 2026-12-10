@@ -31,7 +31,7 @@ const EmailIcon = () => (
 const socialLinks = [
   { icon: <EmailIcon />, href: 'mailto:hi@smthin.com', label: 'hi@smthin.com' },
   { icon: <XIcon />, href: 'https://x.com/smthin_com', label: 'X' },
-  { icon: <InstagramIcon />, href: 'https://www.instagram.com/smthin.tech', label: 'Instagram' },
+  { icon: <InstagramIcon />, href: 'https://www.instagram.com/smthin.co', label: 'Instagram' },
   { icon: <LinkedInIcon />, href: 'https://www.linkedin.com/company/106448388/', label: 'LinkedIn' },
 ];
 

@@ -1,4 +1,5 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import './index.css';
 import LandingPage from './components/LandingPage';
 import WhyChooseUsPage from './components/WhyChooseUsPage';
@@ -6,6 +7,8 @@ import FAQPage from './components/FAQPage';
 import BookMeetingPage from './components/BookMeetingPage';
 import ContactPage from './components/ContactPage';
 import LoginPage from './components/LoginPage';
+import SuperAdminDashboard from './components/SuperAdminDashboard';
+import ClientDashboard from './components/ClientDashboard';
 import BackgroundVideo from './components/BackgroundVideo';
 import AsciiButterfliesOverlay from './components/AsciiButterfliesOverlay';
 import SiteFrameBezel from './components/SiteFrameBezel';
@@ -13,22 +16,103 @@ import { useVapiData } from './hooks/useVapiData';
 import { Activity } from 'lucide-react';
 import { AppUser } from './users';
 import { db } from './db';
+import { supabase } from './supabaseClient';
+import { AuthMethod, clearSessionCookie, readSessionCookie, setSessionCookie } from './sessionCookie';
 
-const loadSuperAdminDashboard = () => import('./components/SuperAdminDashboard');
-const loadClientDashboard = () => import('./components/ClientDashboard');
+function formatOAuthErrorMessage(
+  rawError?: string | null,
+  rawCode?: string | null,
+  rawDescription?: string | null
+): string {
+  const combined = `${rawCode || ''} ${rawError || ''} ${rawDescription || ''}`.toLowerCase();
+  if (combined.includes('signup') && combined.includes('not allowed')) {
+    return 'Access denied. Only email addresses provisioned via SAI can sign in.';
+  }
+  if (
+    combined.includes('not provisioned') ||
+    combined.includes('not authorized') ||
+    combined.includes('access denied')
+  ) {
+    return rawDescription?.trim() || 'Access denied. Only email addresses provisioned via SAI can sign in.';
+  }
+  if (
+    rawError === 'access_denied' &&
+    (combined.includes('user') || combined.includes('cancel') || combined.includes('denied'))
+  ) {
+    return 'Google sign-in was cancelled.';
+  }
+  return rawDescription?.trim() || rawError?.trim() || 'Google sign-in failed. Please try again.';
+}
 
-const SuperAdminDashboard = lazy(loadSuperAdminDashboard);
-const ClientDashboard = lazy(loadClientDashboard);
+function readOAuthUrlState() {
+  if (typeof window === 'undefined') {
+    return { hasError: false, errorMessage: null as string | null, hasTokens: false };
+  }
+  const cleanPath = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  if (cleanPath !== '/' && cleanPath !== '/login') {
+    return { hasError: false, errorMessage: null as string | null, hasTokens: false };
+  }
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const getParam = (key: string) => searchParams.get(key) ?? hashParams.get(key);
+
+  const rawError = getParam('error');
+  const rawCode = getParam('error_code');
+  const rawDescription = getParam('error_description');
+  const hasError = Boolean(rawError || rawCode || rawDescription);
+  const hasTokens = Boolean(
+    getParam('access_token') || getParam('refresh_token') || getParam('code')
+  );
+
+  return {
+    hasError,
+    errorMessage: hasError ? formatOAuthErrorMessage(rawError, rawCode, rawDescription) : null,
+    hasTokens,
+  };
+}
+
+function hasStoredSupabaseSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith('sb-') && key.endsWith('-auth-token')) {
+        const raw = window.localStorage.getItem(key);
+        if (raw && raw !== 'null' && raw !== '{}') return true;
+      }
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return false;
+}
+
+const INITIAL_OAUTH_URL_STATE = readOAuthUrlState();
+const INITIAL_HAS_STORED_SESSION = hasStoredSupabaseSession();
+const INITIAL_SESSION_COOKIE = readSessionCookie();
+
 const ChatWidget = lazy(() => import('./components/ChatWidget'));
 
 function App() {
   const [allUsers, setAllUsers] = useState<AppUser[]>([]);
+  const [usersLoaded, setUsersLoaded] = useState(false);
   const [globalAnnouncement, setGlobalAnnouncement] = useState<string>('');
   const [dbError, setDbError] = useState<string | null>(null);
 
-  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
-  const [ReadySuperAdminDashboard, setReadySuperAdminDashboard] = useState<React.ComponentType<any> | null>(null);
-  const [ReadyClientDashboard, setReadyClientDashboard] = useState<React.ComponentType<any> | null>(null);
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(() => {
+    if (INITIAL_OAUTH_URL_STATE.hasError) return null;
+    return INITIAL_SESSION_COOKIE?.user ?? null;
+  });
+  const [authSession, setAuthSession] = useState<Session | null>(null);
+  const [oauthError, setOauthError] = useState<string | null>(() => INITIAL_OAUTH_URL_STATE.errorMessage);
+  const [isStartingOAuth, setIsStartingOAuth] = useState(false);
+  const [isCompletingOAuth, setIsCompletingOAuth] = useState<boolean>(
+    () => Boolean(supabase) && (INITIAL_OAUTH_URL_STATE.hasTokens || (!INITIAL_SESSION_COOKIE?.user && INITIAL_HAS_STORED_SESSION))
+  );
+  const [authChecked, setAuthChecked] = useState<boolean>(() => !supabase);
+  const isSigningOutRef = useRef(false);
+  const verifiedOAuthTokenRef = useRef<string | null>(null);
+  const hasSyncedFromDbRef = useRef(false);
   const [avgClientValue, setAvgClientValue] = useState('350');
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [latency, setLatency] = useState('0.6s');
@@ -42,9 +126,10 @@ function App() {
     return 'landing';
   };
 
-  const [viewMode, setViewMode] = useState<'landing' | 'login' | 'why-choose-us' | 'faq' | 'book' | 'contact'>(() =>
-    getViewFromPath(window.location.pathname)
-  );
+  const [viewMode, setViewMode] = useState<'landing' | 'login' | 'why-choose-us' | 'faq' | 'book' | 'contact'>(() => {
+    if (INITIAL_OAUTH_URL_STATE.hasError || INITIAL_OAUTH_URL_STATE.hasTokens) return 'login';
+    return getViewFromPath(window.location.pathname);
+  });
 
   const navigateView = (mode: 'landing' | 'login' | 'why-choose-us' | 'faq' | 'book' | 'contact') => {
     setViewMode(mode);
@@ -53,13 +138,6 @@ function App() {
       window.history.pushState({}, '', targetPath);
     }
   };
-
-  useEffect(() => {
-    if (viewMode === 'login') {
-      loadSuperAdminDashboard().then((m) => setReadySuperAdminDashboard(() => m.default));
-      loadClientDashboard().then((m) => setReadyClientDashboard(() => m.default));
-    }
-  }, [viewMode]);
 
   useEffect(() => {
     const handlePopState = () => {
@@ -79,6 +157,7 @@ function App() {
         // If users were empty, it now stays empty until provisioned via console.
 
         setAllUsers(users);
+        setUsersLoaded(true);
         const announce = await db.getAnnouncement();
         setGlobalAnnouncement(announce);
       } catch (err: any) {
@@ -90,6 +169,223 @@ function App() {
     };
     initDb();
   }, []);
+
+  // --- 🔐 SUPABASE GOOGLE OAUTH SESSION SYNC ---
+  useEffect(() => {
+    const client = supabase;
+    if (!client) {
+      setIsCompletingOAuth(false);
+      return;
+    }
+
+    let active = true;
+    const initialUrlState = INITIAL_OAUTH_URL_STATE;
+
+    const setupAuth = async () => {
+      try {
+        const { error: initError } = await client.auth.initialize();
+        if (!active) return;
+
+        if (initError) {
+          setOauthError(
+            initialUrlState.errorMessage ||
+              formatOAuthErrorMessage(initError.name, initError.code, initError.message)
+          );
+          setIsCompletingOAuth(false);
+          navigateView('login');
+        }
+
+        const { data: { session } } = await client.auth.getSession();
+        if (!active) return;
+
+        if (!isSigningOutRef.current) {
+          setAuthSession((prev) =>
+            prev?.access_token === session?.access_token ? prev : (session ?? null)
+          );
+        }
+
+        if (!session && !initError && initialUrlState.hasTokens) {
+          setOauthError('Unable to complete Google sign-in. Please try again.');
+          setIsCompletingOAuth(false);
+          navigateView('login');
+        } else if (!session) {
+          setIsCompletingOAuth(false);
+        }
+      } catch (err) {
+        if (!active) return;
+        console.error('[Auth] Initialization failed:', err);
+        setOauthError(initialUrlState.errorMessage || 'Google sign-in failed. Please try again.');
+        setIsCompletingOAuth(false);
+        navigateView('login');
+      } finally {
+        if (active && (initialUrlState.hasTokens || initialUrlState.hasError)) {
+          const targetPath = '/login';
+          if (window.location.pathname !== targetPath || window.location.search || window.location.hash) {
+            window.history.replaceState({}, '', targetPath);
+          }
+        }
+        if (active) {
+          setAuthChecked(true);
+        }
+      }
+    };
+
+    setupAuth();
+
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === 'SIGNED_OUT') {
+        verifiedOAuthTokenRef.current = null;
+        setAuthSession(null);
+        setIsCompletingOAuth(false);
+        if (!isSigningOutRef.current) {
+          const currentCookie = readSessionCookie();
+          if (currentCookie?.authMethod === 'google') {
+            clearSessionCookie();
+            setCurrentUser(null);
+          }
+        }
+        return;
+      }
+      if (!isSigningOutRef.current && session) {
+        setAuthSession((prev) =>
+          prev?.access_token === session.access_token ? prev : session
+        );
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !authSession || !usersLoaded || isSigningOutRef.current || dbError) {
+      return;
+    }
+    if (verifiedOAuthTokenRef.current === authSession.access_token && currentUser) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const verifyProvisionedGoogleUser = async () => {
+      if (!currentUser) {
+        setIsCompletingOAuth(true);
+      }
+      try {
+        const { data: userData, error: userError } = await client.auth.getUser();
+        if (cancelled) return;
+
+        const authUser = userData?.user;
+        const rawEmail = authUser?.email?.trim() || '';
+        const normalizedEmail = rawEmail.toLowerCase();
+        const isEmailVerified = Boolean(
+          authUser?.email_confirmed_at ||
+          authUser?.confirmed_at ||
+          authUser?.user_metadata?.email_verified
+        );
+
+        if (userError || !authUser || !normalizedEmail || !isEmailVerified) {
+          await client.auth.signOut({ scope: 'local' });
+          if (cancelled) return;
+          verifiedOAuthTokenRef.current = null;
+          clearSessionCookie();
+          setAuthSession(null);
+          setCurrentUser(null);
+          setOauthError(
+            !isEmailVerified && rawEmail
+              ? 'Your Google email address is not verified.'
+              : 'Unable to verify your Google session. Please try again.'
+          );
+          navigateView('login');
+          return;
+        }
+
+        let candidateUsers = allUsers;
+        let matchedUser = candidateUsers.find(
+          (u) => (u.email || '').trim().toLowerCase() === normalizedEmail
+        );
+
+        if (!matchedUser) {
+          const latestUsers = await db.getUsers();
+          if (cancelled) return;
+          candidateUsers = latestUsers;
+          setAllUsers(latestUsers);
+          matchedUser = candidateUsers.find(
+            (u) => (u.email || '').trim().toLowerCase() === normalizedEmail
+          );
+        }
+
+        if (!matchedUser) {
+          await client.auth.signOut({ scope: 'local' });
+          if (cancelled) return;
+          verifiedOAuthTokenRef.current = null;
+          clearSessionCookie();
+          setAuthSession(null);
+          setCurrentUser(null);
+          setOauthError(
+            `Access denied. "${rawEmail}" is not provisioned for SAI. Contact hi@smthin.com for access.`
+          );
+          navigateView('login');
+          return;
+        }
+
+        verifiedOAuthTokenRef.current = authSession.access_token;
+        setOauthError(null);
+        handleLogin(matchedUser, 'google');
+      } catch (err) {
+        if (cancelled) return;
+        console.error('[Auth] Google verification failed:', err);
+        if (!currentUser) {
+          setOauthError('Unable to verify your provisioned account. Please try again.');
+          navigateView('login');
+        }
+      } finally {
+        if (!cancelled) {
+          setIsCompletingOAuth(false);
+        }
+      }
+    };
+
+    verifyProvisionedGoogleUser();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authSession, usersLoaded, dbError]);
+
+  useEffect(() => {
+    if (!usersLoaded || isSigningOutRef.current || dbError || hasSyncedFromDbRef.current) {
+      return;
+    }
+
+    const cookieSession = readSessionCookie();
+    if (!cookieSession || INITIAL_OAUTH_URL_STATE.hasError || INITIAL_OAUTH_URL_STATE.hasTokens) {
+      if (INITIAL_OAUTH_URL_STATE.hasError) {
+        clearSessionCookie();
+        setCurrentUser(null);
+      }
+      hasSyncedFromDbRef.current = true;
+      return;
+    }
+
+    if (cookieSession.authMethod === 'google' && (!authChecked || authSession)) {
+      return;
+    }
+
+    hasSyncedFromDbRef.current = true;
+    const matchedUser = allUsers.find((u) => u.id === cookieSession.userId);
+    if (matchedUser) {
+      setSessionCookie(matchedUser, cookieSession.authMethod);
+      setCurrentUser(matchedUser);
+    } else {
+      clearSessionCookie();
+      setCurrentUser(null);
+    }
+  }, [usersLoaded, dbError, authChecked, authSession, allUsers]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -178,18 +474,11 @@ function App() {
   const assistantId = currentUser?.vapiAssistantId ?? '';
   const vapiMetrics = useVapiData(assistantId, avgClientValue);
 
-  const handleLogin = async (user: AppUser) => {
+  const handleLogin = (user: AppUser, authMethod: AuthMethod = 'credentials') => {
     // We re-check the user against the latest allUsers state in case of updates
     const latestUser = allUsers.find(u => u.id === user.id) || user;
-    if (latestUser.role === 'superadmin') {
-      if (!ReadySuperAdminDashboard) {
-        const mod = await loadSuperAdminDashboard();
-        setReadySuperAdminDashboard(() => mod.default);
-      }
-    } else if (!ReadyClientDashboard) {
-      const mod = await loadClientDashboard();
-      setReadyClientDashboard(() => mod.default);
-    }
+    hasSyncedFromDbRef.current = true;
+    setSessionCookie(latestUser, authMethod);
     setCurrentUser(latestUser);
     document.querySelector('.app-scroll-container')?.scrollTo({ top: 0 });
   };
@@ -220,7 +509,12 @@ function App() {
     await db.upsertUser(updatedUser);
 
     if (currentUser && currentUser.id === updatedUser.id) {
-      setCurrentUser(prev => prev ? { ...prev, ...updatedUser } : null);
+      const merged = { ...currentUser, ...updatedUser };
+      setCurrentUser(merged);
+      const existingCookie = readSessionCookie();
+      if (existingCookie) {
+        setSessionCookie(merged, existingCookie.authMethod);
+      }
     }
   };
 
@@ -274,10 +568,61 @@ function App() {
     await db.upsertUser(updated);
   };
 
+  const handleGoogleLogin = async () => {
+    const client = supabase;
+    if (!client) {
+      setOauthError('Google sign-in is unavailable because Supabase is not configured.');
+      return;
+    }
+
+    setOauthError(null);
+    setIsStartingOAuth(true);
+    try {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/login`,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      });
+      if (error) {
+        setOauthError(error.message || 'Unable to start Google sign-in.');
+        setIsStartingOAuth(false);
+      }
+    } catch (err: any) {
+      setOauthError(err?.message || 'Unable to start Google sign-in.');
+      setIsStartingOAuth(false);
+    }
+  };
+
   const handleLogout = () => {
+    isSigningOutRef.current = true;
+    verifiedOAuthTokenRef.current = null;
+    hasSyncedFromDbRef.current = false;
+    clearSessionCookie();
+    setAuthSession(null);
+    setOauthError(null);
+    setIsStartingOAuth(false);
+    setIsCompletingOAuth(false);
     setCurrentUser(null);
     setAvgClientValue('350');
     navigateView('landing');
+    const client = supabase;
+    if (client) {
+      void (async () => {
+        try {
+          await client.auth.signOut({ scope: 'local' });
+        } catch (err) {
+          console.warn('[Auth] Sign out failed:', err);
+        } finally {
+          isSigningOutRef.current = false;
+        }
+      })();
+    } else {
+      isSigningOutRef.current = false;
+    }
   };
 
   // Show error only if DB fails critical connection
@@ -307,49 +652,52 @@ function App() {
         <BackgroundVideo />
         {viewMode !== 'book' && <AsciiButterfliesOverlay />}
         <div className="app-scroll-container">
-          <Suspense fallback={null}>
-            {viewMode === 'landing' && (
-              <LandingPage
-                onLoginClick={() => navigateView('login')}
-                onWhyChooseUsClick={() => navigateView('why-choose-us')}
-                onFAQClick={() => navigateView('faq')}
-                onBookClick={() => navigateView('book')}
-                onContactClick={() => navigateView('contact')}
-                onGetAccessClick={() => alert("SAI: Smthin' Assistive Intelligence is currently in private beta for selected agencies. Please contact hi@smthin.com to request access.")}
-              />
-            )}
+          {viewMode === 'landing' && (
+            <LandingPage
+              onLoginClick={() => navigateView('login')}
+              onWhyChooseUsClick={() => navigateView('why-choose-us')}
+              onFAQClick={() => navigateView('faq')}
+              onBookClick={() => navigateView('book')}
+              onContactClick={() => navigateView('contact')}
+              onGetAccessClick={() => alert("SAI: Smthin' Assistive Intelligence is currently in private beta for selected agencies. Please contact hi@smthin.com to request access.")}
+            />
+          )}
 
-            {viewMode === 'why-choose-us' && (
-              <WhyChooseUsPage
-                onBack={() => navigateView('landing')}
-                onGetAccessClick={() => alert('Access request system coming soon!')}
-              />
-            )}
+          {viewMode === 'why-choose-us' && (
+            <WhyChooseUsPage
+              onBack={() => navigateView('landing')}
+              onGetAccessClick={() => alert('Access request system coming soon!')}
+            />
+          )}
 
-            {viewMode === 'faq' && (
-              <FAQPage
-                onBack={() => navigateView('landing')}
-                onGetAccessClick={() => alert('Access request system coming soon!')}
-              />
-            )}
+          {viewMode === 'faq' && (
+            <FAQPage
+              onBack={() => navigateView('landing')}
+              onGetAccessClick={() => alert('Access request system coming soon!')}
+            />
+          )}
 
-            {viewMode === 'book' && (
-              <BookMeetingPage onBack={() => navigateView('landing')} />
-            )}
+          {viewMode === 'book' && (
+            <BookMeetingPage onBack={() => navigateView('landing')} />
+          )}
 
-            {viewMode === 'contact' && (
-              <ContactPage onBack={() => navigateView('landing')} onBookClick={() => navigateView('book')} />
-            )}
+          {viewMode === 'contact' && (
+            <ContactPage onBack={() => navigateView('landing')} onBookClick={() => navigateView('book')} />
+          )}
 
-            {viewMode === 'login' && (
-              <LoginPage
-                onLogin={handleLogin}
-                onBack={() => navigateView('landing')}
-                onSupportClick={() => navigateView('contact')}
-                users={allUsers}
-              />
-            )}
-          </Suspense>
+          {viewMode === 'login' && (
+            <LoginPage
+              onLogin={handleLogin}
+              onBack={() => navigateView('landing')}
+              onSupportClick={() => navigateView('contact')}
+              onRequestAccessClick={() => navigateView('book')}
+              users={allUsers}
+              onGoogleLogin={handleGoogleLogin}
+              oauthLoading={isStartingOAuth || isCompletingOAuth}
+              externalError={oauthError}
+              onClearExternalError={() => setOauthError(null)}
+            />
+          )}
         </div>
         <Suspense fallback={null}>
           <ChatWidget onBookClick={() => navigateView('book')} />
@@ -361,29 +709,26 @@ function App() {
 
   // SUPER ADMIN VIEW
   if (currentUser.role === 'superadmin') {
-    const ActiveSuperAdmin = ReadySuperAdminDashboard || SuperAdminDashboard;
     return (
       <>
         <BackgroundVideo />
         <div className="app-scroll-container">
-          <Suspense fallback={null}>
-            <ActiveSuperAdmin
-              users={allUsers}
-              announcement={globalAnnouncement}
-              onSetAnnouncement={handleSetAnnouncement}
-              onAddUser={addUser}
-              onUpdateUser={updateUser}
-              onMarkPaid={markPaymentCollected}
-              onUpdateNotes={updateUserNotes}
-              onStatusChange={updateUserStatus}
-              onLogContact={logContactEvent}
-              onDeleteUser={deleteUser}
-              onTogglePermission={toggleUserPermission}
-              onLogout={handleLogout}
-              isDarkMode={isDarkMode}
-              onToggleTheme={() => setIsDarkMode((d) => !d)}
-            />
-          </Suspense>
+          <SuperAdminDashboard
+            users={allUsers}
+            announcement={globalAnnouncement}
+            onSetAnnouncement={handleSetAnnouncement}
+            onAddUser={addUser}
+            onUpdateUser={updateUser}
+            onMarkPaid={markPaymentCollected}
+            onUpdateNotes={updateUserNotes}
+            onStatusChange={updateUserStatus}
+            onLogContact={logContactEvent}
+            onDeleteUser={deleteUser}
+            onTogglePermission={toggleUserPermission}
+            onLogout={handleLogout}
+            isDarkMode={isDarkMode}
+            onToggleTheme={() => setIsDarkMode((d) => !d)}
+          />
         </div>
         <Suspense fallback={null}>
           <ChatWidget />
@@ -394,24 +739,21 @@ function App() {
   }
 
   // STANDARD PRACTICE VIEW
-  const ActiveClientDashboard = ReadyClientDashboard || ClientDashboard;
   return (
     <>
       <BackgroundVideo />
       <div className="app-scroll-container">
-        <Suspense fallback={null}>
-          <ActiveClientDashboard
-            currentUser={currentUser}
-            vapiMetrics={vapiMetrics}
-            globalAnnouncement={globalAnnouncement}
-            isDarkMode={isDarkMode}
-            onToggleTheme={() => setIsDarkMode((d) => !d)}
-            latency={latency}
-            avgClientValue={avgClientValue}
-            setAvgClientValue={setAvgClientValue}
-            onLogout={handleLogout}
-          />
-        </Suspense>
+        <ClientDashboard
+          currentUser={currentUser}
+          vapiMetrics={vapiMetrics}
+          globalAnnouncement={globalAnnouncement}
+          isDarkMode={isDarkMode}
+          onToggleTheme={() => setIsDarkMode((d) => !d)}
+          latency={latency}
+          avgClientValue={avgClientValue}
+          setAvgClientValue={setAvgClientValue}
+          onLogout={handleLogout}
+        />
       </div>
       <Suspense fallback={null}>
         <ChatWidget />
