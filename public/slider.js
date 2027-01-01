@@ -1,30 +1,32 @@
-// Sakuga Slider: a range slider with a cloud behind the thumb.
-// The value rides in a bubble that leans with the drag. The thumb stretches into a teardrop and lags on a spring. Drag fast and a bank of
-// cumulus rolls up behind it with speed lines and chips, and シュッ. Let go at speed and a crescent flies on ahead, with two puffs left behind.
-//
-// One file, no dependencies. Load it with a script tag and use <sakuga-slider value="30" label="Volume"></sakuga-slider>.
-// Read el.value. It fires input while it moves and change when it is let go. With a name, it is sent with its form.
+// Smooth spring range slider component.
+// Reads el.value, fires input while moving and change when released.
 (() => {
 function component(fx) {
-const { Spring, clamp, rnd, later, at, esc, lines, shards, slash, burst, ticks, wob, sfx } = fx;
+const { Spring, clamp, esc } = fx;
 
 class SakugaSlider extends fx.Base {
   static delegates = true;
   static formAssociated = true;
   static observedAttributes = ['value', 'min', 'max', 'step', 'disabled', 'label', 'unit'];
   static css = `
-    :host { margin: 30px 0 0; }
-    .sld { position: relative; width: var(--sk-slider-width, 230px); max-width: 100%; height: 46px; }
-    .trk { position: absolute; left: 0; right: 0; top: 16px; height: 14px; border: var(--sk-bw) solid var(--sk-ink); border-radius: 7px; background: var(--sk-card); overflow: hidden; }
-    .trk i { display: block; height: 100%; width: calc(var(--v, 0) * 100% + 6px); max-width: 100%; background: var(--sk-pri); }
-    .th { position: absolute; top: 9px; left: 0; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: var(--sk-bw) solid var(--sk-ink); will-change: transform; }
-    .val { position: absolute; top: -30px; left: -9px; min-width: 46px; padding: 3px 4px; border: 2.6px solid var(--sk-ink); border-radius: 9px; background: var(--sk-card); text-align: center; font: 800 13px/1.1 -apple-system, "Segoe UI", system-ui, sans-serif; white-space: nowrap; transform-origin: 50% 160%; will-change: transform; }
+    :host { margin: 30px 0 0; contain: layout style; }
+    .sld { position: relative; width: var(--sk-slider-width, 230px); max-width: 100%; height: 46px; contain: layout style; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+    .trk { position: absolute; left: 0; right: 0; top: 16px; height: 14px; border: var(--sk-bw) solid var(--sk-ink); border-radius: 7px; background: var(--sk-card); overflow: hidden; pointer-events: none; }
+    .trk i { display: block; height: 100%; width: 100%; background: var(--sk-pri); transform-origin: 0 50%; transform: scaleX(0); will-change: transform; }
+    .th { position: absolute; top: 9px; left: 0; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: var(--sk-bw) solid var(--sk-ink); transform-origin: 50% 50%; will-change: transform; pointer-events: none; }
+    .val { position: absolute; top: -30px; left: -9px; min-width: 46px; padding: 3px 4px; border: 2.6px solid var(--sk-ink); border-radius: 9px; background: var(--sk-card); text-align: center; font: 800 13px/1.1 -apple-system, "Segoe UI", system-ui, sans-serif; white-space: nowrap; transform-origin: 50% 160%; will-change: transform; pointer-events: none; }
     .val::after { content: ""; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top: 7px solid var(--sk-ink); }
-    input { position: absolute; inset: -8px 0; width: 100%; height: calc(100% + 16px); margin: 0; opacity: 0; cursor: ew-resize; }
-    input:disabled { cursor: not-allowed; } :host([disabled]) .sld { opacity: .5; }
+    input { position: absolute; inset: -8px 0; width: 100%; height: calc(100% + 16px); margin: 0; opacity: 0; pointer-events: none; }
+    input:disabled { cursor: not-allowed; } :host([disabled]) .sld { opacity: .5; cursor: not-allowed; }
     .sld:has(input:focus-visible) { outline: 2.5px solid var(--sk-acc); outline-offset: 6px; border-radius: 8px; }`;
   get value() { return this.r ? this.r.value : this.getAttribute('value') || '50'; }
-  set value(v) { if (this.r) { this.r.value = v; this.sync(); } else this.setAttribute('value', v); }
+  set value(v) {
+    if (this.r) {
+      if (this._drag?.locked && String(v) === this.r.value) return;
+      this.r.value = v;
+      this.sync();
+    } else this.setAttribute('value', v);
+  }
   get valueAsNumber() { return +this.value; }
   get disabled() { return this.hasAttribute('disabled'); }
   set disabled(v) { this.toggleAttribute('disabled', !!v); }
@@ -42,30 +44,198 @@ class SakugaSlider extends fx.Base {
       <input type="range" min="${a('min', 0)}" max="${a('max', 100)}" step="${a('step', 1)}" value="${a('value', 50)}" aria-label="${a('label', 'Slider')}"${this.disabled ? ' disabled' : ''}></div>`;
   }
   frac() { const r = this.r, lo = +r.min || 0, hi = r.max === '' ? 100 : +r.max; return hi > lo ? (+r.value - lo) / (hi - lo) : 0; }
-  sync() { this.s.to = this.frac(); this.val.textContent = this.r.value + (this.getAttribute('unit') ?? '%'); this.internals.setFormValue(this.r.value); }
+  snapValue(f) {
+    const r = this.r, lo = +r.min || 0, hi = r.max === '' ? 100 : +r.max;
+    const raw = lo + clamp(f) * (hi - lo);
+    if (r.step === 'any') return String(raw);
+    const step = +r.step || 1;
+    const snapped = Math.min(hi, Math.max(lo, lo + Math.round((raw - lo) / step) * step));
+    const dec = (String(step).split('.')[1] || '').length;
+    return dec ? snapped.toFixed(dec) : String(Math.round(snapped * 1e6) / 1e6);
+  }
+  sync() {
+    this.s.to = this.frac();
+    this.dirty = true;
+    if (this.val.style.display !== 'none') {
+      this.val.textContent = this.r.value + (this.getAttribute('unit') ?? '%');
+    }
+    this.internals.setFormValue(this.r.value);
+    this.wake();
+  }
+  applyDirectDrag(f, nowMs) {
+    const d = this._drag;
+    const dt = d ? Math.max(0.004, (nowMs - d.lastT) / 1000) : 0.016;
+    const v = d ? clamp((f - d.lastX) / dt, -8, 8) : 0;
+    if (d) { d.lastX = f; d.lastT = nowMs; }
+    this.s.x = f;
+    this.s.to = f;
+    this.s.v = 0;
+    this.dirty = false;
+    this.sleep();
+    this.applyVisual(f, v * 0.4);
+    const nextVal = this.snapValue(f);
+    if (nextVal !== this.r.value) {
+      this.r.value = nextVal;
+      if (this.val.style.display !== 'none') {
+        this.val.textContent = nextVal + (this.getAttribute('unit') ?? '%');
+      }
+      this.internals.setFormValue(nextVal);
+      this.r.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+  applyVisual(x, v) {
+    const W = this.trackSpan;
+    if (W <= 0) return;
+    const stretch = 1 + Math.min(0.12, Math.abs(v) * 0.02);
+    const px = clamp(x) * W;
+    const fillScale = clamp((px + 11.5) / Math.max(1, this.boxWidth - 5), 0.02, 1);
+    this.th.style.transform = `translate3d(${px.toFixed(2)}px, 0, 0) scale(${stretch.toFixed(4)}, ${(1 / Math.sqrt(stretch)).toFixed(4)})`;
+    this.fill.style.transform = `scaleX(${fillScale.toFixed(4)})`;
+    if (this.val.style.display !== 'none') {
+      this.val.style.transform = `translate3d(${(px - this.valHalf).toFixed(2)}px, 0, 0) rotate(${clamp(-v * 3.5, -10, 10).toFixed(2)}deg)`;
+    }
+  }
   setup() {
-    const box = this.box = this.$('.sld'), r = this.r = this.$('input'); this.th = this.$('.th'); this.val = this.$('.val');
-    this.s = new Spring(0, 420, 30); this.sync(); this.s.x = this.s.to; this.acc = 0; this.peak = 0; this.said = 0; this.t = 0;
-    r.addEventListener('input', () => this.sync());
-    r.addEventListener('change', () => {
-      const c = at(this.th), dir = Math.sign(this.peak) || 1;
-      if (Math.abs(this.peak) > 1.3) { slash(c.x + dir * 34, c.y, { len: 150, ang: dir > 0 ? 0 : Math.PI, thick: 12, life: 0.5, col: '#b8b3ff' }); burst(c.x + dir * 4, c.y, { r: 24, spikes: 11, life: 0.28 }); shards(c.x + dir * 10, c.y, { n: 4, size: 4, dir: dir > 0 ? 0 : Math.PI, arc: 2.4 }); ticks(c.x + dir * 52, c.y - 30, { dir: dir > 0 ? -0.6 : -2.5, n: 3, r: 4, len: 10 });
-        later(520, () => { wob(c.x - dir * 82, c.y - 34, { dir: -1, r: 9 }); }); }
-      if (this.frac() >= 1 || this.frac() <= 0) shards(c.x, c.y, { n: 5, dir: dir > 0 ? Math.PI : 0, arc: 2 });
-      this.peak = 0; this.dispatchEvent(new Event('change', { bubbles: true }));
+    this.box = this.$('.sld'); this.r = this.$('input'); this.th = this.$('.th'); this.val = this.$('.val'); this.fill = this.$('.trk i');
+    this.s = new Spring(0, 760, 48);
+    this._drag = null;
+    this.boxWidth = this.box.clientWidth || 230;
+    this.trackSpan = Math.max(1, this.boxWidth - 28);
+    this.valHalf = Math.max(0, ((this.val.offsetWidth || 46) - 46) / 2);
+    if (typeof ResizeObserver !== 'undefined') {
+      this._ro = new ResizeObserver(() => {
+        this.boxWidth = this.box.clientWidth || 230;
+        this.trackSpan = Math.max(1, this.boxWidth - 28);
+        if (this.val.style.display !== 'none') {
+          this.valHalf = Math.max(0, ((this.val.offsetWidth || 46) - 46) / 2);
+        }
+        this.applyVisual(this.s.x, this.s.v);
+      });
+      this._ro.observe(this.box);
+    }
+    this.sync();
+    this.s.x = this.s.to;
+    this.dirty = false;
+    this.applyVisual(this.s.x, 0);
+
+    const fracAt = (clientX, rect) => clamp((clientX - rect.left - 14) / Math.max(1, rect.width - 28));
+
+    this.box.addEventListener('pointerdown', (e) => {
+      if (this.disabled) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const rect = this.box.getBoundingClientRect();
+      this.boxWidth = rect.width || this.boxWidth;
+      this.trackSpan = Math.max(1, this.boxWidth - 28);
+      const isTouch = e.pointerType === 'touch';
+      const f = fracAt(e.clientX, rect);
+      this._drag = {
+        id: e.pointerId,
+        isTouch,
+        locked: !isTouch,
+        moved: false,
+        startX: e.clientX,
+        startY: e.clientY,
+        rect,
+        lastX: isTouch ? this.s.x : f,
+        lastT: performance.now(),
+      };
+      if (!isTouch) {
+        e.preventDefault();
+        this.r.focus({ preventScroll: true });
+        this.box.setPointerCapture?.(e.pointerId);
+        // Immediate step update, smooth crisp glide to clicked spot, then 0ms 1:1 tracking on move
+        const nextVal = this.snapValue(f);
+        if (nextVal !== this.r.value) {
+          this.r.value = nextVal;
+          this.r.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        this.s.to = this.frac();
+        this.dirty = true;
+        this.wake();
+      }
+    });
+
+    this.box.addEventListener('pointermove', (e) => {
+      const d = this._drag;
+      if (!d || d.id !== e.pointerId) return;
+      if (!d.locked) {
+        const dx = e.clientX - d.startX;
+        const dy = e.clientY - d.startY;
+        if (Math.abs(dy) > 7 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          this._drag = null;
+          return;
+        }
+        if (Math.abs(dx) < 2 && Math.abs(dx) <= Math.abs(dy)) return;
+        d.locked = true;
+        d.moved = true;
+        d.lastT = performance.now();
+        this.box.setPointerCapture?.(e.pointerId);
+      } else {
+        d.moved = true;
+      }
+      if (e.cancelable) e.preventDefault();
+      this.applyDirectDrag(fracAt(e.clientX, d.rect), performance.now());
+    });
+
+    // Prevent iOS Safari / mobile browsers from hijacking horizontal slider drags into page rubberbanding
+    this.box.addEventListener('touchmove', (e) => {
+      if (this._drag?.locked && e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    const finishDrag = (e, cancelled) => {
+      const d = this._drag;
+      if (!d || d.id !== e.pointerId) return;
+      this._drag = null;
+      if (!cancelled && !d.moved) {
+        const f = fracAt(e.clientX, d.rect);
+        const nextVal = this.snapValue(f);
+        if (nextVal !== this.r.value) {
+          this.r.value = nextVal;
+          this.r.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        this.sync();
+        this.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
+      if (d.locked) {
+        this.s.to = this.frac();
+        this.dirty = true;
+        this.wake();
+        if (!cancelled) {
+          this.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+    };
+
+    this.box.addEventListener('pointerup', (e) => finishDrag(e, false));
+    this.box.addEventListener('pointercancel', (e) => finishDrag(e, true));
+
+    this.r.addEventListener('input', () => {
+      if (!this._drag?.locked) this.sync();
+    });
+    this.r.addEventListener('change', () => {
+      if (!this._drag) this.dispatchEvent(new Event('change', { bubbles: true }));
     });
   }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this._ro?.disconnect();
+  }
   frame(dt) {
-    this.t += dt; const W = this.box.clientWidth - 28, x = this.s.step(dt), v = this.s.v, st = 1 + Math.min(1.5, Math.abs(v) * 0.3);
-    this.th.style.transformOrigin = v > 0 ? '100% 50%' : '0 50%'; this.th.style.transform = `translateX(${x * W}px) scale(${st}, ${1 / Math.sqrt(st)})`;
-    this.val.style.transform = `translateX(${x * W - (this.val.offsetWidth - 46) / 2}px) rotate(${clamp(-v * 5, -14, 14)}deg)`; this.box.style.setProperty('--v', clamp(x));
-    if (Math.abs(v) > Math.abs(this.peak)) this.peak = v; else this.peak *= 0.96;
-    if (Math.abs(v) > 0.35) {   // fast: speed lines and chips behind the thumb (cumulus puff removed)
-      this.acc += dt * Math.abs(v) * 20; const c = at(this.th), dir = Math.sign(v), big = Math.min(1, Math.abs(v) / 2.4);
-      while (this.acc > 1) { this.acc -= 1;
-        lines(c.x - dir * 16, c.y + rnd(-4, 12), { n: 1, dir: dir > 0 ? Math.PI : 0, len: 50 + big * 50, spread: 2, life: 0.24 }); if (Math.random() < 0.3) shards(c.x - dir * 20, c.y + 6, { n: 1, size: 3.5, speed: 120, dir: dir > 0 ? Math.PI + 0.5 : -0.5, arc: 1 }); }
-      if (Math.abs(v) > 1.5 && this.t - this.said > 1.1) { this.said = this.t; sfx('shu', c.x - dir * 6, c.y - 78, { size: 104, life: 0.75, rot: -0.16, col: '#5a4fd8', edge: '#ffffff' }); }
+    if (!this.dirty) {
+      this.sleep();
+      return;
     }
+    const x = this.s.step(dt), v = this.s.v;
+    if (Math.abs(x - this.s.to) < 0.001 && Math.abs(v) < 0.01) {
+      this.s.x = this.s.to;
+      this.s.v = 0;
+      this.dirty = false;
+      this.applyVisual(this.s.to, 0);
+      this.sleep();
+      return;
+    }
+    this.applyVisual(x, v);
   }
 }
 fx.define('sakuga-slider', SakugaSlider);
@@ -149,7 +319,7 @@ function advance(dt) {
 }
 function loop(ms) {
   if (!running) return;
-  const dt = clamp((ms - last) / 1000, 0, 0.034); last = ms;   // a frame's timestamp can be earlier than the moment the loop started
+  const dt = clamp((ms - last) / 1000, 0, 0.05); last = ms;   // a frame's timestamp can be earlier than the moment the loop started
   if (!api.paused) advance(dt);
   if (!frames.size && !timers.length && layers.every((L) => !L.live.length && !L.dirty)) { running = false; return; }
   requestAnimationFrame(loop);
@@ -312,6 +482,8 @@ class Base extends HTMLElement {
     if (!this.ready) { this.ready = true; this.root.innerHTML = `<style>${BASE_CSS}${this.constructor.css || ''}</style>${this.render()}`; this.setup(); }
     this.tickFn ||= (dt) => this.frame(dt); frames.add(this.tickFn); start();
   }
+  wake() { if (!this.isConnected) return; this.tickFn ||= (dt) => this.frame(dt); frames.add(this.tickFn); start(); }
+  sleep() { if (this.tickFn) frames.delete(this.tickFn); }
   disconnectedCallback() { frames.delete(this.tickFn); }
   $(s) { return this.root.querySelector(s); }
   $$(s) { return [...this.root.querySelectorAll(s)]; }
